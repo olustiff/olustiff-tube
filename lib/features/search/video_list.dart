@@ -22,6 +22,7 @@ class VideoList extends StatefulWidget {
     this.error,
     this.onRetry,
     this.emptyMessage,
+    this.emptyIcon,
   });
 
   final List<VideoSummary> videos;
@@ -30,7 +31,12 @@ class VideoList extends StatefulWidget {
   final Object? error;
   final VoidCallback? onRetry;
   /// Boşsa 'Sonuç bulunamadı.' (dil çizim anında seçilsin diye burada).
+  ///
+  /// İlk satır başlık, kalanı açıklama olarak çiziliyor.
   final String? emptyMessage;
+
+  /// Boş listede mesajın üstündeki simge; yoksa yalnızca metin.
+  final IconData? emptyIcon;
   final VoidCallback onLoadMore;
   final void Function(int index) onTap;
 
@@ -73,8 +79,11 @@ class _VideoListState extends State<VideoList> {
       return Center(
         child: widget.loading
             ? const CircularProgressIndicator()
-            : Text(widget.emptyMessage ??
-                tr('Sonuç bulunamadı.', 'No results found.')),
+            : _EmptyView(
+                message: widget.emptyMessage ??
+                    tr('Sonuç bulunamadı.', 'No results found.'),
+                icon: widget.emptyIcon,
+              ),
       );
     }
 
@@ -276,6 +285,55 @@ class _ThumbnailState extends State<_Thumbnail> {
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
         );
       },
+    );
+  }
+}
+
+/// Boş liste: ortada, kenarlardan boşluklu, başlık + açıklama.
+///
+/// Eskiden mesaj çıplak bir `Text`ti: ekranın iki kenarına yapışık ve sola
+/// dayalı görünüyordu, uzun açıklama satırı ekrana sığmıyordu.
+class _EmptyView extends StatelessWidget {
+  const _EmptyView({required this.message, this.icon});
+
+  final String message;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lines = message.split('\n');
+    final title = lines.first;
+    final body = lines.skip(1).join(' ').trim();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 56, color: theme.colorScheme.primary),
+              const SizedBox(height: 16),
+            ],
+            Text(
+              title,
+              style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            if (body.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                body,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

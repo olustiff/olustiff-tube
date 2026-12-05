@@ -154,11 +154,12 @@ class _HomeScreenState extends State<HomeScreen> {
         hasMore: false,
         onLoadMore: () {},
         onTap: _open,
+        emptyIcon: Icons.favorite_border,
         emptyMessage: tr(
-          'Henüz favorin yok.\n'
-              'Çalan şarkıda ♥ simgesine dokunduğunda burada görünür.',
-          'No favorites yet.\n'
-              'Tap ♥ on the playing song and it will show up here.',
+          'Henüz favorin yok\n'
+              'Çalan şarkıdaki kalbe dokun, burada görünsün.',
+          'No favorites yet\n'
+              'Tap the heart on the playing song to add it here.',
         ),
       );
     }
