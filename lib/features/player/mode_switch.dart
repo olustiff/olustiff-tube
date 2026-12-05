@@ -24,14 +24,32 @@ Future<void> confirmModeSwitch(BuildContext context) async {
         toVideo ? Icons.videocam_outlined : Icons.headphones,
         size: MediaQuery.textScalerOf(context).scale(28),
       ),
-      content: Text(
-        toVideo
-            ? tr('Şu an ses modundasın.\nVideo moduna geçmek ister misin?',
-                "You're in audio mode.\nSwitch to video?")
-            : tr('Şu an video modundasın.\nSes moduna geçmek ister misin?',
-                "You're in video mode.\nSwitch to audio only?"),
-        style: Theme.of(context).textTheme.titleMedium,
-        textAlign: TextAlign.center,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            toVideo
+                ? tr('Şu an ses modundasın.\nVideo moduna geçmek ister misin?',
+                    "You're in audio mode.\nSwitch to video?")
+                : tr('Şu an video modundasın.\nSes moduna geçmek ister misin?',
+                    "You're in video mode.\nSwitch to audio only?"),
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          // Kısa fark: ne değişir, veri açısından ne demek.
+          Text(
+            toVideo
+                ? tr('Görüntü de oynatılır, daha fazla veri harcanır.',
+                    'Picture plays too and uses more data.')
+                : tr('Sadece ses çalar, daha az veri harcanır.',
+                    'Plays sound only and uses less data.'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
       actions: [
         TextButton(
