@@ -1,0 +1,4 @@
+- Fixed: a "repeat" command from the car stereo or lock screen made the same song play forever.
+- Android Auto support: For you, Up next, History, Favorites, Playlists, search and voice commands on the car screen. Favorite heart on the car screen and in the notification.
+- Audio/Video switch at the top of the player; a simple question when changing mode.
+- Empty lists look cleaner.

@@ -1,0 +1,4 @@
+- Araba teybi ya da kilit ekranından gelen "tekrarla" komutu aynı şarkıyı sonsuza dek çaldırıyordu; düzeltildi.
+- Android Auto desteği: araba ekranında Sana özel, Sıradakiler, Geçmiş, Favoriler, Çalma listeleri, arama ve sesli komut. Favori kalbi araba ekranında ve bildirimde.
+- Oynatıcıda üstte Ses/Video seçici; mod değiştirirken sade bir soru.
+- Boş listeler daha düzgün görünüyor.
