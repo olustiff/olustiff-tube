@@ -194,12 +194,14 @@ class PlaybackController(
                         else -> PlaybackQueue.RepeatMode.OFF
                     }
                 )
+                QueueAwarePlayer.settingsChangedInApp()
                 emitState()
                 result.success(null)
             }
 
             "setShuffle" -> {
                 PlaybackQueue.setShuffle(call.argument<Boolean>("enabled") ?: false)
+                QueueAwarePlayer.settingsChangedInApp()
                 emitState()
                 result.success(null)
             }

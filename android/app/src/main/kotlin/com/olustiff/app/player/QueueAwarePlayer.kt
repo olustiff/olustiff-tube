@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Medya oturumuna verilen player sarmalayıcısı.
@@ -29,6 +30,82 @@ class QueueAwarePlayer(
 ) : ForwardingPlayer(player) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Medya oturumunun dinleyicileri: tekrar/karıştırma değişince haber veriyoruz. */
+    private val sessionListeners = CopyOnWriteArraySet<Player.Listener>()
+
+    init {
+        active = this
+    }
+
+    override fun addListener(listener: Player.Listener) {
+        super.addListener(listener)
+        sessionListeners += listener
+    }
+
+    override fun removeListener(listener: Player.Listener) {
+        super.removeListener(listener)
+        sessionListeners -= listener
+    }
+
+    // ## Tekrar ve karıştırma kuyruğumuzda yaşıyor, ExoPlayer'da DEĞİL
+    //
+    // Araba teybi (AVRCP), kilit ekranı ve sistem medya kontrolleri tekrar
+    // modunu medya oturumu üzerinden `setRepeatMode` ile gönderiyor.
+    // Sarmalanmadan bu doğrudan ExoPlayer'a gidiyordu: ExoPlayer'ın listesi
+    // tek öğeli olduğu için REPEAT_MODE_ONE/ALL aynı parçayı SONSUZA DEK
+    // döndürüyor, parça hiç "bitmediği" için kuyruk ilerlemiyordu. Uygulamada
+    // tekrar "kapalı" görünüyor, ayar değiştirmek de işe yaramıyordu
+    // (5 Ara 2026: 6 dakikalık parça 35 dakika aralıksız çaldı).
+    // ExoPlayer hep REPEAT_MODE_OFF kalıyor; istek kuyruğa yönlendiriliyor.
+
+    override fun getRepeatMode(): Int = when (PlaybackQueue.repeatMode) {
+        PlaybackQueue.RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+        PlaybackQueue.RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+        PlaybackQueue.RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+    }
+
+    override fun setRepeatMode(repeatMode: Int) {
+        PlaybackQueue.setRepeatMode(
+            when (repeatMode) {
+                Player.REPEAT_MODE_ONE -> PlaybackQueue.RepeatMode.ONE
+                Player.REPEAT_MODE_ALL -> PlaybackQueue.RepeatMode.ALL
+                else -> PlaybackQueue.RepeatMode.OFF
+            }
+        )
+        Tanilama.olay("OlustiffQueuePlayer", "Dışarıdan tekrar modu: ${PlaybackQueue.repeatMode}")
+        PlayerHolder.onQueueAdvanced?.invoke()
+        notifySettingsChanged()
+    }
+
+    override fun getShuffleModeEnabled(): Boolean = PlaybackQueue.shuffle
+
+    override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
+        PlaybackQueue.setShuffle(shuffleModeEnabled)
+        Tanilama.olay("OlustiffQueuePlayer", "Dışarıdan karıştırma: $shuffleModeEnabled")
+        PlayerHolder.onQueueAdvanced?.invoke()
+        notifySettingsChanged()
+    }
+
+    /** Oturuma (bildirim, araba) güncel tekrar/karıştırma durumunu bildirir. */
+    private fun notifySettingsChanged() {
+        val repeat = repeatMode
+        val shuffle = shuffleModeEnabled
+        for (listener in sessionListeners) {
+            listener.onRepeatModeChanged(repeat)
+            listener.onShuffleModeEnabledChanged(shuffle)
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var active: QueueAwarePlayer? = null
+
+        /** Ayar uygulamanın içinden değişti: oturum da görsün. Ana iş parçacığından çağrılmalı. */
+        fun settingsChangedInApp() {
+            active?.notifySettingsChanged()
+        }
+    }
 
     override fun getAvailableCommands(): Player.Commands {
         return super.getAvailableCommands().buildUpon()
