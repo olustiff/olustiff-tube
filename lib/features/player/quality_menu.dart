@@ -4,6 +4,7 @@ import '../../core/data/settings_store.dart';
 import '../../core/playback/playback_client.dart';
 import '../../core/playback/playback_coordinator.dart';
 import '../../core/i18n/lang.dart';
+import 'mode_switch.dart';
 
 /// Kalite seçimi.
 ///
@@ -29,46 +30,41 @@ Future<void> showQualityMenu(BuildContext context) async {
 
   final current = settings.maxHeight;
 
+  // Ses modunda kalite seçmenin anlamı yok: doğrudan "video moduna geçmek
+  // ister misin?" sorusu.
+  if (audioOnly) {
+    await confirmModeSwitch(context);
+    return;
+  }
+
   final selected = await showModalBottomSheet<Object>(
     context: context,
     builder: (context) => SafeArea(
       child: ListView(
         shrinkWrap: true,
         children: [
-          // Moddan moda geçiş en üstte: düğmenin etiketi ses modunda
-          // "Sadece ses" yazıyor ve kullanıcı videoya buradan geçmeyi
-          // bekliyor. Seçim sonraki videolara da geçiyor; alt yazı bunu
-          // söylüyor, ayrıca onay sorulmuyor.
           ListTile(
-            leading: Icon(audioOnly ? Icons.videocam_outlined : Icons.headphones),
-            title: Text(audioOnly
-                ? tr('Video moduna geç', 'Switch to video')
-                : tr('Sadece sese geç', 'Switch to audio only')),
-            subtitle: Text(audioOnly
-                ? tr('Görüntü de gelir. Sonraki videolar da video başlar.',
-                    'Picture is streamed too. Next videos start in video mode.')
-                : tr('İnternet ve pil tasarrufu. Sonraki videolar da sesli başlar.',
-                    'Saves data and battery. Next videos start audio only.')),
+            leading: const Icon(Icons.headphones),
+            title: Text(tr('Ses moduna geç', 'Switch to audio mode')),
             onTap: () => Navigator.of(context).pop(_ModeChoice()),
           ),
-          if (!audioOnly) ...[
-            const Divider(height: 1),
-            ListTile(title: Text(tr('Video kalitesi', 'Video quality'))),
-            const _AutoQualityTile(),
-            for (final height in available)
-              _QualityTile(
-                label: '${height}p',
-                selected: current == height,
-                height: height,
-              ),
-          ],
+          const Divider(height: 1),
+          ListTile(title: Text(tr('Video kalitesi', 'Video quality'))),
+          const _AutoQualityTile(),
+          for (final height in available)
+            _QualityTile(
+              label: '${height}p',
+              selected: current == height,
+              height: height,
+            ),
         ],
       ),
     ),
   );
 
+  if (!context.mounted) return;
   if (selected is _ModeChoice) {
-    await coordinator.toggleMode();
+    await confirmModeSwitch(context);
   } else if (selected is _QualityChoice) {
     await coordinator.setQuality(selected.height);
   }

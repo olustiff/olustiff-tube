@@ -20,6 +20,7 @@ import 'cast_panel.dart';
 import 'double_tap_seek.dart';
 import 'download_menu.dart';
 import 'favorite_button.dart';
+import 'mode_switch.dart';
 import 'quality_menu.dart';
 import 'tv_player.dart';
 import 'video_player_view.dart';
@@ -275,39 +276,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (mounted) setState(() {});
   }
 
-  /// Mod değişimi ONAYLA yapılıyor: seçim sonraki videolara da geçtiği
-  /// için (bkz. SettingsStore.lastAudioOnly) yanlışlıkla bir dokunuş
-  /// bundan sonraki her şeyi değiştirirdi.
-  Future<void> _confirmToggleMode() async {
-    final toVideo = _coordinator.audioOnly;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(toVideo ? tr('Video moduna geçilsin mi?', 'Switch to video mode?') : tr('Sesli moda geçilsin mi?', 'Switch to audio mode?')),
-        content: Text(
-          toVideo
-              ? tr('Görüntü de indirilecek. Bundan sonra açtıkların da video olarak başlar.', 'Video will be streamed too. Videos you open from now on will also start in video mode.')
-              : tr(
-                  'Yalnızca ses çalar, internet ve pil tasarrufu sağlar. '
-                      'Bundan sonra açtıkların da sesli başlar.',
-                  'Plays audio only, saving data and battery. '
-                      'Videos you open from now on will also start in audio mode.',
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(tr('Vazgeç', 'Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(toVideo ? tr('Videoya geç', 'Switch to video') : tr('Sesliye geç', 'Switch to audio')),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await _coordinator.toggleMode();
-  }
+  /// Ses/video geçişi: ortak onay penceresi (bkz. [confirmModeSwitch]).
+  Future<void> _confirmToggleMode() => confirmModeSwitch(context);
 
   void _share() {
     final details = _coordinator.details;
@@ -705,7 +675,12 @@ class _QuickSettings extends StatelessWidget {
               size: 18,
             ),
             label: Text(coordinator.qualityLabel ?? settings.qualityLabel),
-            onPressed: () => showQualityMenu(context),
+            // Ses modunda menü değil doğrudan soru: "video moduna geçmek
+            // ister misin?". Video modunda kalite menüsü (en üstte ses
+            // moduna geçiş).
+            onPressed: () => coordinator.audioOnly
+                ? confirmModeSwitch(context)
+                : showQualityMenu(context),
           ),
           IconButton(
             icon: Icon(_repeatIcon),
