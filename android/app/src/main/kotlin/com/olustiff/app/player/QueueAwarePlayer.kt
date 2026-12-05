@@ -4,6 +4,7 @@ import android.content.Context
 import com.olustiff.app.diag.Tanilama
 import android.util.Log
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +77,37 @@ class QueueAwarePlayer(
         Tanilama.olay("OlustiffQueuePlayer", "Dışarıdan tekrar modu: ${PlaybackQueue.repeatMode}")
         PlayerHolder.onQueueAdvanced?.invoke()
         notifySettingsChanged()
+    }
+
+    // ## Arabadan seçilen öğeler ExoPlayer'a GİTMİYOR
+    //
+    // Android Auto bir parça seçince oturum önce PlaybackService'teki
+    // onSetMediaItems ile oynatmayı bizim kuyruğumuza kuruyor, ardından aynı
+    // öğeleri buraya `setMediaItems` ile veriyor. O öğelerin adresi yok
+    // (yalnızca kimlik ve başlık); ExoPlayer'a geçseler çalanın yerine
+    // açılamayan boş bir öğe koyarlardı. Adressiz öğeler yok sayılıyor.
+
+    private fun List<MediaItem>.areBrowseItems() =
+        isNotEmpty() && all { it.localConfiguration == null }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {
+        if (mediaItems.areBrowseItems()) return
+        super.setMediaItems(mediaItems, resetPosition)
+    }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {
+        if (mediaItems.areBrowseItems()) return
+        super.setMediaItems(mediaItems, startIndex, startPositionMs)
+    }
+
+    override fun addMediaItems(mediaItems: MutableList<MediaItem>) {
+        if (mediaItems.areBrowseItems()) return
+        super.addMediaItems(mediaItems)
+    }
+
+    override fun addMediaItems(index: Int, mediaItems: MutableList<MediaItem>) {
+        if (mediaItems.areBrowseItems()) return
+        super.addMediaItems(index, mediaItems)
     }
 
     override fun getShuffleModeEnabled(): Boolean = PlaybackQueue.shuffle

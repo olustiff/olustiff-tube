@@ -77,6 +77,9 @@ dependencies {
     // `_nio` sürümü: URLEncoder/URLDecoder'ın Charset alan hâllerini de kapsıyor.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    // Android Auto kitaplığı: askıya alınan işleri MediaLibrarySession'ın
+    // beklediği ListenableFuture'a çevirmek için.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0")
     // Çözümleyicinin canlı testi (bkz. LiveExtractorTest).
     testImplementation("junit:junit:4.13.2")
 
