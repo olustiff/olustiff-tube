@@ -173,10 +173,11 @@ class _HomeScreenState extends State<HomeScreen> {
       hasMore: false,
       onLoadMore: () {},
       onTap: _open,
+      emptyIcon: Icons.auto_awesome,
       emptyMessage: tr(
-        'Henüz tekrar dinlediğin bir şey yok.\n'
+        'Henüz tekrar dinlediğin bir şey yok\n'
             'Bir şarkıyı ikinci kez açtığında burada görünür.',
-        "You haven't replayed anything yet.\n"
+        "You haven't replayed anything yet\n"
             'Play a song a second time and it will show up here.',
       ),
     );
