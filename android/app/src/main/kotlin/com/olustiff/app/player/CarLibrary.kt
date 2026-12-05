@@ -16,6 +16,7 @@ import org.json.JSONObject
  *
  * ```
  * kök
+ * ├── Sana özel        (en çok ve son dinlenenlerden karışık)
  * ├── Sıradakiler      (çalan kuyruk)
  * ├── Geçmiş
  * ├── Favoriler
@@ -29,13 +30,14 @@ import org.json.JSONObject
  *
  * ## Kimlikler
  *
- * Klasör: `history`, `favorites`, `playlists`, `playlist:<ad>`, `queue`.
+ * Klasör: `foryou`, `history`, `favorites`, `playlists`, `playlist:<ad>`, `queue`.
  * Parça: `<klasör>|<videoId>`. Parçaya dokunulunca o klasörün TAMAMI kuyruk
  * oluyor ve dokunulan parçadan başlıyor — bir listeden şarkı seçen kişi
  * listenin devamını da dinlemek istiyor.
  */
 object CarLibrary {
     const val ROOT = "root"
+    private const val FOR_YOU = "foryou"
     private const val QUEUE = "queue"
     private const val HISTORY = "history"
     private const val FAVORITES = "favorites"
@@ -47,6 +49,16 @@ object CarLibrary {
     /** Arabada uzun listeler gezilmiyor; ilk bu kadarı yeter. */
     private const val LIST_LIMIT = 100
 
+    /** "Sana özel"in uzunluğu: yarısı en çok, yarısı son dinlenenlerden. */
+    private const val FOR_YOU_HALF = 25
+
+    /**
+     * Favoriler native tarafta değişti (arabadaki kalp düğmesi): açık
+     * uygulamanın listesi tazelensin. MainActivity dolduruyor.
+     */
+    @Volatile
+    var onFavoritesChanged: (() -> Unit)? = null
+
     /** Son aramanın sonuçları: parçaya dokunulunca kuyruk bunlardan kuruluyor. */
     @Volatile
     private var lastSearch: Pair<String, List<PlaybackQueue.Item>>? = null
@@ -55,6 +67,7 @@ object CarLibrary {
 
     fun children(context: Context, parentId: String): List<MediaItem> = when (parentId) {
         ROOT -> listOf(
+            folder(FOR_YOU, Lang.tr("Sana özel", "For you")),
             folder(QUEUE, Lang.tr("Sıradakiler", "Up next")),
             folder(HISTORY, Lang.tr("Geçmiş", "History")),
             folder(FAVORITES, Lang.tr("Favoriler", "Favorites")),
@@ -122,6 +135,7 @@ object CarLibrary {
     // --- Okuma ---
 
     private fun tracks(context: Context, parentId: String): List<PlaybackQueue.Item> = when {
+        parentId == FOR_YOU -> forYou(context)
         parentId == QUEUE -> PlaybackQueue.snapshot()
         parentId == HISTORY -> decode(prefs(context).getString("flutter.watch_history", null))
         parentId == FAVORITES -> decode(prefs(context).getString("flutter.favorites", null))
@@ -135,6 +149,83 @@ object CarLibrary {
         }
         else -> emptyList()
     }.take(LIST_LIMIT)
+
+    /**
+     * En çok dinlenenler ile son dinlenenlerin karışımı.
+     *
+     * Karıştırma GÜNE bağlı tohumla yapılıyor, tamamen rastgele değil: araba
+     * listeyi sayfa sayfa istiyor ve her istekte sıra değişseydi aynı parça
+     * iki sayfada görünür, bazıları hiç görünmezdi. Dokunulan parçanın
+     * kuyrukta bulunması da aynı sıraya dayanıyor. Ertesi gün liste tazelenir.
+     */
+    private fun forYou(context: Context): List<PlaybackQueue.Item> {
+        val history = decode(prefs(context).getString("flutter.watch_history", null))
+        if (history.isEmpty()) return emptyList()
+        val counts = try {
+            prefs(context).getString("flutter.play_counts", null)?.let { JSONObject(it) }
+        } catch (e: Exception) {
+            null
+        }
+        val top = history
+            .map { it to (counts?.optInt(it.videoId, 0) ?: 0) }
+            .filter { it.second >= 2 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .take(FOR_YOU_HALF)
+        val recent = history.take(FOR_YOU_HALF)
+        val mixed = LinkedHashMap<String, PlaybackQueue.Item>()
+        for (i in 0 until maxOf(top.size, recent.size)) {
+            top.getOrNull(i)?.let { mixed.putIfAbsent(it.videoId, it) }
+            recent.getOrNull(i)?.let { mixed.putIfAbsent(it.videoId, it) }
+        }
+        val day = System.currentTimeMillis() / 86_400_000L
+        return mixed.values.shuffled(java.util.Random(day))
+    }
+
+    // --- Favoriler ---
+
+    fun isFavorite(context: Context, videoId: String): Boolean =
+        decode(prefs(context).getString("flutter.favorites", null)).any { it.videoId == videoId }
+
+    /**
+     * Favoriye ekler ya da çıkarır; dönüş: artık favoride mi.
+     *
+     * Dart'ın `LibraryStore`'u ile AYNI kaydı aynı biçimde yazıyor. Uygulama
+     * açıksa [onFavoritesChanged] ile haberdar ediliyor; Dart da kendi
+     * değişikliğinden önce kaydı yeniden okuyor, böylece biri ötekinin
+     * eklediğini silmiyor.
+     */
+    fun toggleFavorite(context: Context, item: PlaybackQueue.Item): Boolean {
+        val prefs = prefs(context)
+        val array = try {
+            JSONArray(prefs.getString("flutter.favorites", null) ?: "[]")
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        val kept = JSONArray()
+        var removed = false
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            if (o.optString("videoId") == item.videoId) removed = true else kept.put(o)
+        }
+        val result = if (removed) kept else JSONArray().apply {
+            put(
+                JSONObject()
+                    .put("videoId", item.videoId)
+                    .put("title", item.title)
+                    .put("url", "https://www.youtube.com/watch?v=${item.videoId}")
+                    .put("uploaderName", item.uploaderName ?: JSONObject.NULL)
+                    .put("durationSeconds", 0)
+                    .put("viewCount", 0)
+                    .put("textualUploadDate", JSONObject.NULL)
+                    .put("thumbnailUrl", item.thumbnailUrl ?: JSONObject.NULL)
+            )
+            for (i in 0 until kept.length()) put(kept.get(i))
+        }
+        prefs.edit().putString("flutter.favorites", result.toString()).commit()
+        onFavoritesChanged?.invoke()
+        return !removed
+    }
 
     private fun playlistNames(context: Context): List<String> =
         playlists(context)?.keys()?.asSequence()?.toList() ?: emptyList()

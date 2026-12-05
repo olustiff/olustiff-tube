@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -45,6 +47,12 @@ class PlaybackService : MediaLibraryService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    private val trackListener = object : Player.Listener {
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            refreshButtons()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.olustiff.app.Lang.init(this)
@@ -71,9 +79,12 @@ class PlaybackService : MediaLibraryService() {
             // Bildirimde kapatma düğmesi: çalarken bildirim kaydırılarak
             // kapatılamıyor, kullanıcının oynatmayı bitirmek için uygulamayı
             // açması gerekiyordu.
-            .setCustomLayout(ImmutableList.of(closeButton()))
+            .setCustomLayout(buttons())
             .build()
         mediaSession = session
+
+        // Kalp düğmesi çalan parçaya göre dolu/boş: parça değişince yenile.
+        PlayerHolder.getPlayer(this).addListener(trackListener)
 
         // Oturumu servise kendimiz kaydediyoruz: aksi hâlde kayıt yalnızca bir
         // MediaController bağlandığında yapılır ve medya bildirimi hiç
@@ -84,6 +95,32 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
+
+    /**
+     * Bildirim ve araba ekranındaki ek düğmeler: favori (kalp) ve kapat.
+     *
+     * Android Auto'da bunlar oynatma ekranında oynat/ileri/geri'nin yanında
+     * çıkıyor: sürerken telefona uzanmadan şarkıyı favorilere eklemek için.
+     */
+    private fun buttons(): ImmutableList<CommandButton> = ImmutableList.of(favoriteButton(), closeButton())
+
+    private fun refreshButtons() {
+        mediaSession?.setCustomLayout(buttons())
+    }
+
+    private fun favoriteButton(): CommandButton {
+        val current = PlaybackQueue.current()
+        val on = current != null && CarLibrary.isFavorite(this, current.videoId)
+        return CommandButton.Builder()
+            .setDisplayName(
+                if (on) Lang.tr("Favorilerden çıkar", "Remove from favorites")
+                else Lang.tr("Favorilere ekle", "Add to favorites")
+            )
+            .setIconResId(if (on) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+            .setSessionCommand(SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
+            .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .build()
+    }
 
     private fun closeButton(): CommandButton = CommandButton.Builder()
         .setDisplayName(Lang.tr("Kapat", "Close"))
@@ -209,6 +246,7 @@ class PlaybackService : MediaLibraryService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
                 .buildUpon()
                 .add(SessionCommand(ACTION_CLOSE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -222,6 +260,15 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle
         ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == ACTION_FAVORITE) {
+                val current = PlaybackQueue.current()
+                if (current != null) {
+                    val added = CarLibrary.toggleFavorite(this@PlaybackService, current)
+                    Tanilama.olay(TAG, "Favori ${if (added) "eklendi" else "çıkarıldı"}: ${current.videoId}")
+                    refreshButtons()
+                }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             if (customCommand.customAction != ACTION_CLOSE) {
                 return super.onCustomCommand(session, controller, customCommand, args)
             }
@@ -243,6 +290,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val ACTION_CLOSE = "com.olustiff.app.CLOSE"
+        const val ACTION_FAVORITE = "com.olustiff.app.FAVORITE"
         const val TAG = "PlaybackService"
     }
 
@@ -285,6 +333,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         scope.cancel()
+        PlayerHolder.getPlayer(this).removeListener(trackListener)
         mediaSession?.release()
         mediaSession = null
         PlayerHolder.release()

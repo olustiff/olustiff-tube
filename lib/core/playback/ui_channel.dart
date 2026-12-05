@@ -11,6 +11,8 @@ class UiChannel {
         isInPictureInPicture.value = call.arguments as bool? ?? false;
       } else if (call.method == 'castVolumeKey') {
         onCastVolumeKey?.call(call.arguments as String? ?? '');
+      } else if (call.method == 'favoritesChanged') {
+        onFavoritesChanged?.call();
       }
       return null;
     });
@@ -32,6 +34,10 @@ class UiChannel {
   /// Yalnızca [setCastVolumeKeys] açıkken tetiklenir. Yayını yöneten taraf
   /// (CastController) bunu doldurup boşaltıyor.
   void Function(String direction)? onCastVolumeKey;
+
+  /// Favoriler native tarafta (Android Auto'daki kalp düğmesi) değişti.
+  /// LibraryStore dolduruyor.
+  VoidCallback? onFavoritesChanged;
 
   /// Ses tuşlarını televizyona yönlendirmeyi açar/kapatır.
   ///

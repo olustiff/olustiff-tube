@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../extraction/models.dart';
+import '../playback/ui_channel.dart';
 
 /// Kullanıcının cihazında kalıcı olan her şey: arama geçmişi, izleme geçmişi
 /// ve uygulama içi çalma listeleri.
@@ -58,6 +59,9 @@ class LibraryStore extends ChangeNotifier {
   Future<bool> toggleFavorite(VideoSummary video) async {
     final id = video.videoId;
     if (id == null) return false;
+    // Araba (Android Auto) da favori ekleyebiliyor: bellekteki eski listeyi
+    // yazıp onun eklediğini silmemek için önce kaydı yeniden oku.
+    await _reloadFavoritesFromDisk();
     final added = !isFavorite(id);
     if (added) {
       _favorites.insert(0, video);
@@ -117,8 +121,25 @@ class LibraryStore extends ChangeNotifier {
 
   Map<String, List<VideoSummary>> get playlists => Map.unmodifiable(_playlists);
 
+  /// Favorileri diskten yeniden okur ve ekranı tazeler.
+  Future<void> reloadFavorites() async {
+    await _reloadFavoritesFromDisk();
+    notifyListeners();
+  }
+
+  Future<void> _reloadFavoritesFromDisk() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.reload();
+    _favorites = _decodeVideos(prefs.getString(_kFavorites));
+  }
+
   Future<void> load() async {
     final prefs = _prefs ??= await SharedPreferences.getInstance();
+    UiChannel.instance.onFavoritesChanged = reloadFavorites;
+    // Native taraf (Android Auto) da bu dosyaya yazıyor: önbellekte değil
+    // diskte ne varsa onu oku.
+    await prefs.reload();
 
     _searches = prefs.getStringList(_kSearches) ?? [];
     _watched = _decodeVideos(prefs.getString(_kWatched));

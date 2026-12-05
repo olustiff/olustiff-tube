@@ -29,6 +29,7 @@ import com.olustiff.app.cast.CastReceiverService
 import com.olustiff.app.download.DownloadController
 import com.olustiff.app.update.UpdateController
 import com.olustiff.app.extractor.ExtractionService
+import com.olustiff.app.player.CarLibrary
 import com.olustiff.app.player.PlayerHolder
 import com.olustiff.app.player.PlaybackController
 import com.olustiff.app.player.VideoTextureBridge
@@ -149,6 +150,10 @@ class MainActivity : FlutterActivity() {
         // yapılabildiği için ayrı bir kanalda tutuluyor.
         val uiChannel = MethodChannel(messenger, uiChannelName)
         pipChannel = uiChannel
+        // Arabadaki kalp düğmesi favorileri değiştirince açık liste tazelensin.
+        CarLibrary.onFavoritesChanged = {
+            runOnUiThread { uiChannel.invokeMethod("favoritesChanged", null) }
+        }
         uiChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "setKeepScreenOn" -> {
@@ -529,6 +534,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         scope.cancel()
+        CarLibrary.onFavoritesChanged = null
         // Ses tanıma ekranı açıkken uygulama kapanırsa Dart tarafı sonsuza
         // kadar beklemesin.
         pendingVoiceResult?.success(null)
