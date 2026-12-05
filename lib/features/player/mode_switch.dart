@@ -17,16 +17,20 @@ Future<void> confirmModeSwitch(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      icon: Icon(toVideo ? Icons.videocam_outlined : Icons.headphones),
-      title: Text(toVideo
-          ? tr('Video moduna geçilsin mi?', 'Switch to video mode?')
-          : tr('Ses moduna geçilsin mi?', 'Switch to audio mode?')),
+      // Ayrı bir başlık YOK: büyük yazı ayarında başlık (titleLarge bile)
+      // simgenin yanında dev gibi kalıyor, üstelik alttaki cümleyi
+      // tekrarlıyordu. Simge ile tek cümle aynı ölçekte büyüyor.
+      icon: Icon(
+        toVideo ? Icons.videocam_outlined : Icons.headphones,
+        size: MediaQuery.textScalerOf(context).scale(28),
+      ),
       content: Text(
         toVideo
-            ? tr('Şu an ses modundasın. Video moduna geçmek ister misin?',
-                "You're in audio mode. Do you want to switch to video?")
-            : tr('Şu an video modundasın. Ses moduna geçmek ister misin?',
-                "You're in video mode. Do you want to switch to audio only?"),
+            ? tr('Şu an ses modundasın.\nVideo moduna geçmek ister misin?',
+                "You're in audio mode.\nSwitch to video?")
+            : tr('Şu an video modundasın.\nSes moduna geçmek ister misin?',
+                "You're in video mode.\nSwitch to audio only?"),
+        style: Theme.of(context).textTheme.titleMedium,
         textAlign: TextAlign.center,
       ),
       actions: [

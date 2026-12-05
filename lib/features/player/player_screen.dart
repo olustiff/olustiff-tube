@@ -648,7 +648,7 @@ class _QuickSettings extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          const Icon(Icons.speed, size: 18),
+          Icon(Icons.speed, size: MediaQuery.textScalerOf(context).scale(18)),
           DropdownButton<double>(
             value: settings.speed,
             underline: const SizedBox.shrink(),
@@ -668,11 +668,13 @@ class _QuickSettings extends StatelessWidget {
           // Ses modunda kulaklık: düğmenin etiketi "Sadece ses" iken kalite
           // simgesi yanıltıcıydı. Menüde moddan moda geçiş de var.
           TextButton.icon(
+            // Simge yazıyla birlikte büyüsün: sabit 18 px, büyük yazı
+            // ayarında metnin yanında küçük kalıyordu.
             icon: Icon(
               coordinator.audioOnly
                   ? Icons.headphones
                   : Icons.high_quality_outlined,
-              size: 18,
+              size: MediaQuery.textScalerOf(context).scale(18),
             ),
             label: Text(coordinator.qualityLabel ?? settings.qualityLabel),
             // Ses modunda menü değil doğrudan soru: "video moduna geçmek
