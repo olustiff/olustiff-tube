@@ -413,11 +413,18 @@ class _PlayerScreenState extends State<PlayerScreen>
       appBar: pip
           ? null
           : AppBar(
-              title: Text(
-                CastController.instance.isCasting
-                    ? tr("TV'de oynatılıyor", 'Playing on TV')
-                    : (audioOnly ? tr('Dinleniyor', 'Listening') : tr('İzleniyor', 'Watching')),
-              ),
+              titleSpacing: 0,
+              // Başlık yerine ses/video seçici: hangi modda olunduğu ve
+              // ötekine nasıl geçileceği tek bakışta görünüyor. Eskiden
+              // burada "Dinleniyor" yazıyor, sağda tek bir kamera/kulaklık
+              // simgesi duruyordu; simgenin "şu anki mod" mu "geçilecek mod"
+              // mu olduğu anlaşılmıyordu.
+              title: CastController.instance.isCasting
+                  ? Text(tr("TV'de oynatılıyor", 'Playing on TV'))
+                  : _ModeSwitch(
+                      audioOnly: audioOnly,
+                      onChanged: details == null ? null : _confirmToggleMode,
+                    ),
               actions: [
                 // Televizyona gönderme yalnızca çalacak bir şey varken
                 // anlamlı; hazırlık sürerken gönderilecek video henüz belli
@@ -434,17 +441,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                     MaterialPageRoute(builder: (_) => const SearchScreen()),
                   ),
                 ),
-                // Yayın açıkken ses/video seçimi televizyonun işi; telefonda
-                // göstermek hem anlamsız hem de başlığı kısaltacak kadar yer
-                // kaplıyordu.
-                if (!CastController.instance.isCasting)
-                  IconButton(
-                    tooltip: audioOnly ? tr('Videoya geç', 'Switch to video') : tr('Sadece sese geç', 'Switch to audio only'),
-                    icon: Icon(
-                      audioOnly ? Icons.videocam_outlined : Icons.headphones,
-                    ),
-                    onPressed: details == null ? null : _confirmToggleMode,
-                  ),
                 PopupMenuButton<String>(
                   onSelected: (value) {
                     switch (value) {
@@ -699,8 +695,15 @@ class _QuickSettings extends StatelessWidget {
           const SizedBox(width: 8),
           // Seçenekler videonun gerçek çözünürlüklerinden gelir ve seçim
           // çalan videoya hemen uygulanır (konum korunur).
+          // Ses modunda kulaklık: düğmenin etiketi "Sadece ses" iken kalite
+          // simgesi yanıltıcıydı. Menüde moddan moda geçiş de var.
           TextButton.icon(
-            icon: const Icon(Icons.high_quality_outlined, size: 18),
+            icon: Icon(
+              coordinator.audioOnly
+                  ? Icons.headphones
+                  : Icons.high_quality_outlined,
+              size: 18,
+            ),
             label: Text(coordinator.qualityLabel ?? settings.qualityLabel),
             onPressed: () => showQualityMenu(context),
           ),
@@ -963,6 +966,50 @@ class _PreparingView extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Üst çubuktaki ses/video seçici: seçili olan şu anki mod.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.audioOnly, required this.onChanged});
+
+  final bool audioOnly;
+
+  /// Ötekine geçmek istendi; null ise (video hazırlanırken) seçici kapalı.
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<bool>(
+      segments: [
+        ButtonSegment(
+          value: true,
+          icon: const Icon(Icons.headphones, size: 18),
+          label: Text(tr('Ses', 'Audio'), maxLines: 1, softWrap: false),
+          tooltip: tr('Sadece ses: internet ve pil tasarrufu', 'Audio only: saves data and battery'),
+        ),
+        ButtonSegment(
+          value: false,
+          icon: const Icon(Icons.videocam_outlined, size: 18),
+          label: Text(tr('Video', 'Video'), maxLines: 1, softWrap: false),
+          tooltip: tr('Görüntüyle birlikte', 'With picture'),
+        ),
+      ],
+      selected: {audioOnly},
+      showSelectedIcon: false,
+      onSelectionChanged: onChanged == null
+          ? null
+          : (selection) {
+              if (selection.first != audioOnly) onChanged!();
+            },
+      // Dar iç boşluk: büyük yazı boyutunda (telefonda gerçekten
+      // yaşandı) etiketler "Se/s", "Vid/eo" diye iki satıra bölünüyordu.
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+      ),
     );
   }
 }

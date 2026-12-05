@@ -18,8 +18,9 @@ Future<void> showQualityMenu(BuildContext context) async {
   final coordinator = PlaybackCoordinator.instance;
   final settings = SettingsStore.instance;
   final available = coordinator.availableQualities;
+  final audioOnly = coordinator.audioOnly;
 
-  if (available.isEmpty) {
+  if (available.isEmpty && !audioOnly) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(tr('Bu video için kalite seçeneği yok.', 'No quality options for this video.'))),
     );
@@ -28,28 +29,53 @@ Future<void> showQualityMenu(BuildContext context) async {
 
   final current = settings.maxHeight;
 
-  final selected = await showModalBottomSheet<_QualityChoice>(
+  final selected = await showModalBottomSheet<Object>(
     context: context,
     builder: (context) => SafeArea(
       child: ListView(
         shrinkWrap: true,
         children: [
-          ListTile(title: Text(tr('Video kalitesi', 'Video quality'))),
-          const _AutoQualityTile(),
-          for (final height in available)
-            _QualityTile(
-              label: '${height}p',
-              selected: current == height,
-              height: height,
-            ),
+          // Moddan moda geçiş en üstte: düğmenin etiketi ses modunda
+          // "Sadece ses" yazıyor ve kullanıcı videoya buradan geçmeyi
+          // bekliyor. Seçim sonraki videolara da geçiyor; alt yazı bunu
+          // söylüyor, ayrıca onay sorulmuyor.
+          ListTile(
+            leading: Icon(audioOnly ? Icons.videocam_outlined : Icons.headphones),
+            title: Text(audioOnly
+                ? tr('Video moduna geç', 'Switch to video')
+                : tr('Sadece sese geç', 'Switch to audio only')),
+            subtitle: Text(audioOnly
+                ? tr('Görüntü de gelir. Sonraki videolar da video başlar.',
+                    'Picture is streamed too. Next videos start in video mode.')
+                : tr('İnternet ve pil tasarrufu. Sonraki videolar da sesli başlar.',
+                    'Saves data and battery. Next videos start audio only.')),
+            onTap: () => Navigator.of(context).pop(_ModeChoice()),
+          ),
+          if (!audioOnly) ...[
+            const Divider(height: 1),
+            ListTile(title: Text(tr('Video kalitesi', 'Video quality'))),
+            const _AutoQualityTile(),
+            for (final height in available)
+              _QualityTile(
+                label: '${height}p',
+                selected: current == height,
+                height: height,
+              ),
+          ],
         ],
       ),
     ),
   );
 
-  if (selected == null) return;
-  await coordinator.setQuality(selected.height);
+  if (selected is _ModeChoice) {
+    await coordinator.toggleMode();
+  } else if (selected is _QualityChoice) {
+    await coordinator.setQuality(selected.height);
+  }
 }
+
+/// Menüden "öteki moda geç" seçildi.
+class _ModeChoice {}
 
 /// Dropdown yerine radyo listesi kullanıldığı için seçim değerini sarmalıyoruz;
 /// `null` ("Otomatik") ile bir yüksekliği aynı tipte taşıyabilmek gerekiyor.
