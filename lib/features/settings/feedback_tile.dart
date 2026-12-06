@@ -3,19 +3,20 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/i18n/lang.dart';
 
-/// Ayarlardaki "öneri ve görüş" satırı: projenin GitHub'daki öneri/hata
-/// sayfasını açar.
+/// Ayarlardaki "öneri ve görüş" satırı: projenin GitHub Discussions
+/// sayfasını açar (soru, öneri, hata — kullanıcıların ortak yeri).
 ///
 /// Önceden geliştiricinin WhatsApp numarasına yazıyordu; proje herkese
 /// açılınca kişisel numara kodda durmasın diye GitHub'a taşındı.
 class FeedbackTile extends StatelessWidget {
   const FeedbackTile({super.key});
 
-  static final _issues = Uri.parse('https://github.com/olustiff/olustiff-tube/issues');
+  static final _discussions =
+      Uri.parse('https://github.com/olustiff/olustiff-tube/discussions');
 
   Future<void> _open(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final opened = await launchUrl(_issues, mode: LaunchMode.externalApplication);
+    final opened = await launchUrl(_discussions, mode: LaunchMode.externalApplication);
     if (!opened) {
       messenger.showSnackBar(
         SnackBar(
@@ -33,7 +34,8 @@ class FeedbackTile extends StatelessWidget {
     return ListTile(
       leading: const Icon(Icons.chat_outlined),
       title: Text(tr('Öneri ve görüş', 'Feedback')),
-      subtitle: Text(tr('GitHub üzerinden yaz', 'Write to us on GitHub')),
+      subtitle: Text(tr('Soru sor, öneri yaz, sorun bildir (GitHub)',
+          'Ask, suggest or report a problem (GitHub)')),
       onTap: () => _open(context),
     );
   }

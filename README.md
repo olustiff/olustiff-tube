@@ -59,6 +59,13 @@ Smaller per-device builds (`olustiff-arm64.apk`, `olustiff-arm32.apk`) are on th
 [releases page](https://github.com/olustiff/olustiff-tube/releases). Most phones use arm64;
 most TVs and TV boxes use arm32.
 
+### Questions, ideas and bug reports
+
+Ask questions, suggest features or report problems in
+[Discussions](https://github.com/olustiff/olustiff-tube/discussions).
+Bugs with clear steps can also go to
+[Issues](https://github.com/olustiff/olustiff-tube/issues).
+
 ### Build from source
 
 Flutter (Dart) app with a native Kotlin player
@@ -112,9 +119,12 @@ Cihaza özel daha küçük dosyalar (`olustiff-arm64.apk`, `olustiff-arm32.apk`)
 [sürümler sayfasında](https://github.com/olustiff/olustiff-tube/releases). Telefonların
 çoğu arm64, televizyon ve TV kutularının çoğu arm32 kullanır.
 
-### Öneri ve hata bildirimi
+### Soru, öneri ve hata bildirimi
 
-[Issues](https://github.com/olustiff/olustiff-tube/issues) sayfasından yazabilirsin.
+Soru sormak, öneri yazmak ya da sorun bildirmek için
+[Discussions](https://github.com/olustiff/olustiff-tube/discussions) sayfası var.
+Adımları belli hatalar [Issues](https://github.com/olustiff/olustiff-tube/issues)
+sayfasına da yazılabilir.
 
 ---
 
