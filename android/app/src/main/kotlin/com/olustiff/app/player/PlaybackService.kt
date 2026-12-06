@@ -91,7 +91,12 @@ class PlaybackService : MediaLibraryService() {
         // oluşmaz. Bildirim olmadan Media3 startForeground çağıramaz, servis
         // de arka planda öldürülürdü.
         addSession(session)
+
+        // Çalarken arabaya bağlanılırsa Android Auto bizi istiyor mu, izle.
+        autoHintReceiver = AndroidAutoHint.register(this)
     }
+
+    private var autoHintReceiver: android.content.BroadcastReceiver? = null
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
@@ -148,8 +153,13 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), params))
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            // Android Auto bizi istedi: "Bilinmeyen kaynaklar" açık, yardım gereksiz.
+            if (browser.packageName == AndroidAutoHint.GEARHEAD) {
+                AndroidAutoHint.markSeen(this@PlaybackService)
+            }
+            return Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), params))
+        }
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -333,6 +343,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         scope.cancel()
+        autoHintReceiver?.let { runCatching { unregisterReceiver(it) } }
+        autoHintReceiver = null
         PlayerHolder.getPlayer(this).removeListener(trackListener)
         mediaSession?.release()
         mediaSession = null

@@ -5,6 +5,7 @@ import '../../core/data/settings_store.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/playback/playback_client.dart';
 import '../../core/ui/tv_mode.dart';
+import 'android_auto_help.dart';
 import 'bluetooth_setting.dart';
 import 'cast_receiver_setting.dart';
 import 'diagnostics_tile.dart';
@@ -27,6 +28,8 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) {
           return ListView(
             children: [
+              // En üstte: arabada görünmeyen kullanıcı aradığını hemen bulsun.
+              if (!TvMode.isTv.value) const AndroidAutoTile(),
               _SectionHeader(tr('Oynatma', 'Playback')),
               ListTile(
                 leading: const Icon(Icons.high_quality_outlined),

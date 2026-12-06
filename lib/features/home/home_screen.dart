@@ -13,6 +13,7 @@ import '../search/search_screen.dart';
 import '../search/video_list.dart';
 import '../settings/settings_screen.dart';
 import '../../core/ui/tv_mode.dart';
+import '../settings/android_auto_help.dart';
 import '../settings/update_prompt.dart';
 import 'app_title.dart';
 import 'feed_tabs.dart';
@@ -28,7 +29,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _library = LibraryStore.instance;
 
   /// Televizyonda kumandanın yukarı oku bu düğmeye çıkıyor.
@@ -41,13 +42,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Güncelleme denetimi açılışı geciktirmesin: ilk kare çizildikten sonra
     // arka planda sorulur, yalnızca yeni sürüm varsa pencere gelir.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) UpdatePrompt.maybeShow(context);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await UpdatePrompt.maybeShow(context);
+      if (mounted) await maybeShowAndroidAutoHint(context);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Arabadan inip uygulamayı açınca: Android Auto bizi göstermediyse söyle.
+    if (state == AppLifecycleState.resumed && mounted) {
+      maybeShowAndroidAutoHint(context);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchFocus.dispose();
     super.dispose();
   }

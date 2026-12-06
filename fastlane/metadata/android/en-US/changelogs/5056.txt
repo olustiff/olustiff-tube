@@ -1,0 +1,2 @@
+• Android Auto: if the app doesn't show up on your car screen, the setting you need is shown once, step by step, when you open the app after connecting to Android Auto.
+• Android Auto guide at the top of Settings, opens the Android Auto settings in one tap.

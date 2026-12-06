@@ -262,6 +262,23 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "androidAutoHint" -> result.success(
+                    com.olustiff.app.player.AndroidAutoHint.shouldShow(this)
+                )
+
+                "androidAutoHintShown" -> {
+                    com.olustiff.app.player.AndroidAutoHint.markShown(this)
+                    result.success(null)
+                }
+
+                "isAndroidAutoInstalled" -> result.success(
+                    com.olustiff.app.player.AndroidAutoHint.isInstalled(this)
+                )
+
+                "openAndroidAutoSettings" -> result.success(
+                    com.olustiff.app.player.AndroidAutoHint.openSettings(this)
+                )
+
                 else -> result.notImplemented()
             }
         }

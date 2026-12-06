@@ -135,6 +135,42 @@ class UiChannel {
     }
   }
 
+  /// Android Auto'ya bağlanılmış ama Android Auto uygulamayı hiç
+  /// istememiş mi ("Bilinmeyen kaynaklar" kapalı). Bir kez gösterilir.
+  Future<bool> shouldShowAndroidAutoHint() async {
+    try {
+      return await _channel.invokeMethod<bool>('androidAutoHint') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markAndroidAutoHintShown() async {
+    try {
+      await _channel.invokeMethod<void>('androidAutoHintShown');
+    } catch (_) {}
+  }
+
+  /// Telefonda Android Auto kurulu mu. Değilse ayarlardaki yardım gizlenir.
+  Future<bool> isAndroidAutoInstalled() async {
+    try {
+      return await _channel.invokeMethod<bool>('isAndroidAutoInstalled') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Android Auto ayarlarını açar; açılamazsa false.
+  Future<bool> openAndroidAutoSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>('openAndroidAutoSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Videoyu küçük pencereye alır. Cihaz desteklemiyorsa false döner.
   Future<bool> enterPictureInPicture() async =>
       await _channel.invokeMethod<bool>('enterPictureInPicture') ?? false;

@@ -1,0 +1,2 @@
+• Android Auto: Uygulama arabanın ekranında görünmüyorsa, telefonu Android Auto'ya bağladıktan sonra uygulamayı açınca gereken ayar adım adım bir kez gösterilir.
+• Ayarlar'ın en üstünde Android Auto rehberi: ayar ekranına tek dokunuşla gider.
