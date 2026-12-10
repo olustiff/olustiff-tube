@@ -23,7 +23,26 @@ import '../i18n/lang.dart';
 /// Bu sınıf yalnızca kuyruğu kurar ve arayüzün ihtiyaç duyduğu meta veriyi
 /// tutar.
 class PlaybackCoordinator extends ChangeNotifier {
-  PlaybackCoordinator._();
+  PlaybackCoordinator._() {
+    YouTubeCastController.videoEnded.listen((_) => _onTvVideoEnded());
+  }
+
+  /// Televizyonun kendi YouTube'unda video bitti: otomatik oynatma açıksa
+  /// sıradakini telefonun kuyruğundan gönder.
+  ///
+  /// Telefonun oynatıcısında bu işi native kuyruk yapıyor; televizyondaki
+  /// YouTube ise yalnızca o an gönderilen tek videoyu biliyor.
+  Future<void> _onTvVideoEnded() async {
+    if (!_settings.autoplay) return;
+    if (!YouTubeCastController.instance.isCasting) return;
+    final next = upcoming.firstOrNull;
+    if (next == null) return;
+    try {
+      await playQueueIndex(next.index);
+    } catch (e) {
+      debugPrint('youtube-cast: sıradaki gönderilemedi: $e');
+    }
+  }
 
   static final PlaybackCoordinator instance = PlaybackCoordinator._();
 
@@ -267,6 +286,9 @@ class PlaybackCoordinator extends ChangeNotifier {
         videoId: videoId,
         title: details.title,
         thumbnailUrl: details.thumbnailUrl,
+        length: details.durationSeconds > 0
+            ? Duration(seconds: details.durationSeconds)
+            : null,
       );
       if (_isStale(requestId)) return;
       if (!sent) {
@@ -283,6 +305,9 @@ class PlaybackCoordinator extends ChangeNotifier {
       notifyListeners();
 
       await _library.recordWatch(seed);
+      // Televizyonda otomatik oynatma kuyruktan besleniyor; uzatılmazsa
+      // birkaç parça sonra müzik susardı.
+      unawaited(_extendQueueIfEnding(details, requestId));
       return;
     }
 

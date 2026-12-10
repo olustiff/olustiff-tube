@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show StreamController, StreamSubscription, Timer;
 
 import 'package:flutter/foundation.dart';
 
@@ -61,6 +61,29 @@ class YouTubeCastController extends ChangeNotifier {
   }
 
   final DialDiscovery _discovery;
+
+  static final _videoEnded = StreamController<void>.broadcast();
+
+  /// Televizyondaki video SONUNA KADAR oynayıp bitti.
+  ///
+  /// Gerekli, çünkü televizyondaki YouTube'a her seferinde TEK video
+  /// gidiyor ve video bitince orada kendiliğinden hiçbir şey olmuyor —
+  /// gerçek cihazda ölçüldü (10 Ara 2026): bir dakika bitiş ekranında
+  /// bekledi. Sıradakini telefon göndermeli (bkz.
+  /// PlaybackCoordinator). Statik, çünkü dinleyen taraf test için
+  /// değiştirilen örneği değil, uygulamanın ömrünü izliyor.
+  static Stream<void> get videoEnded => _videoEnded.stream;
+
+  /// Bu video için bitiş bir kez bildirildi mi (alıcı IDLE'ı birkaç kez
+  /// gönderebiliyor).
+  bool _endReported = false;
+
+  /// Gönderilen videonun telefondan bilinen gerçek uzunluğu.
+  ///
+  /// Bitişi anlamak için alıcının bildirdiği süreye GÜVENİLMİYOR: video
+  /// başındaki reklam kendi süresini bildiriyor ve reklam biterken "video
+  /// sona geldi" sanılıp sıradakine atlanabilirdi.
+  Duration? _length;
 
   CastChannel? _channel;
   LoungeSessionClient? _lounge;
@@ -156,6 +179,7 @@ class YouTubeCastController extends ChangeNotifier {
     required String title,
     String? thumbnailUrl,
     Duration position = Duration.zero,
+    Duration? length,
   }) async {
     _busy = true;
     _lastError = null;
@@ -178,6 +202,7 @@ class YouTubeCastController extends ChangeNotifier {
       }
 
       _device = target;
+      _length = length;
       _title = title;
       _thumbnailUrl = thumbnailUrl;
     } on CastException catch (e) {
@@ -260,6 +285,7 @@ class YouTubeCastController extends ChangeNotifier {
   void _forgetStatus() {
     _status = null;
     _statusAt = null;
+    _endReported = false;
   }
 
   /// Yayın açıkken televizyondaki videoyu değiştirir.
@@ -268,6 +294,7 @@ class YouTubeCastController extends ChangeNotifier {
     required String title,
     String? thumbnailUrl,
     Duration position = Duration.zero,
+    Duration? length,
   }) async {
     final target = _device;
     if (target == null) return false;
@@ -277,6 +304,7 @@ class YouTubeCastController extends ChangeNotifier {
       title: title,
       thumbnailUrl: thumbnailUrl,
       position: position,
+      length: length,
     );
   }
 
@@ -387,12 +415,38 @@ class YouTubeCastController extends ChangeNotifier {
   }
 
   void _applyStatus(CastMediaStatus status) {
+    _detectEnd(status);
     _status = status.mergeOnto(_status);
     _statusAt = DateTime.now();
     notifyListeners();
   }
 
   StreamSubscription<void>? _closedSubscription;
+
+  /// Videonun kendiliğinden bittiğini yakalar.
+  ///
+  /// Alıcı `idleReason: FINISHED` gönderiyorsa o yeterli. Göndermeyen
+  /// cihazlar için ikinci bir işaret: oynarken IDLE'a geçildi ve konum
+  /// sona birkaç saniye kalaydı. Kullanıcı ortada televizyonun kumandasıyla
+  /// durdurduğunda bu ikisi de tutmuyor, yani sıradakine yanlışlıkla
+  /// geçilmiyor.
+  void _detectEnd(CastMediaStatus incoming) {
+    if (_endReported || !incoming.isIdle || _busy) return;
+    final previous = _status;
+    if (previous == null || previous.mediaSessionId != incoming.mediaSessionId) {
+      return;
+    }
+    final total = _length ?? previous.duration;
+    final at = position;
+    final nearEnd = total != null &&
+        at != null &&
+        previous.isActive &&
+        at >= total - const Duration(seconds: 5);
+    if (!incoming.isFinished && !nearEnd) return;
+    _endReported = true;
+    debugPrint('youtube-cast: televizyondaki video bitti');
+    _videoEnded.add(null);
+  }
 
   void _clearStatus() {
     _statusSubscription?.cancel();

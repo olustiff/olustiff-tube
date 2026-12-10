@@ -456,4 +456,52 @@ void main() {
       expect(targets.last.youtube, isNull);
     });
   });
+
+  group('televizyon durumu — reklam ve bitiş', () {
+    test('reklamın süresi, konum onu aşınca videoya taşınmıyor', () {
+      const ad = CastMediaStatus(
+        mediaSessionId: 1,
+        playerState: 'PLAYING',
+        position: Duration(seconds: 5),
+        duration: Duration(seconds: 6),
+      );
+      const video = CastMediaStatus(
+        mediaSessionId: 1,
+        playerState: 'PLAYING',
+        position: Duration(minutes: 52),
+      );
+      expect(video.mergeOnto(ad).duration, isNull);
+    });
+
+    test('kısaltılmış durumda süre korunuyor', () {
+      const full = CastMediaStatus(
+        mediaSessionId: 1,
+        playerState: 'PLAYING',
+        position: Duration(seconds: 10),
+        duration: Duration(minutes: 3),
+      );
+      const short = CastMediaStatus(
+        mediaSessionId: 1,
+        playerState: 'PAUSED',
+        position: Duration(seconds: 11),
+      );
+      expect(short.mergeOnto(full).duration, const Duration(minutes: 3));
+    });
+
+    test('idleReason FINISHED bitiş sayılıyor, CANCELLED sayılmıyor', () {
+      Map<String, Object?> status(String reason) => {
+            'type': 'MEDIA_STATUS',
+            'status': [
+              {
+                'mediaSessionId': 1,
+                'playerState': 'IDLE',
+                'idleReason': reason,
+                'currentTime': 0,
+              }
+            ],
+          };
+      expect(parseMediaStatus(status('FINISHED'))!.isFinished, isTrue);
+      expect(parseMediaStatus(status('CANCELLED'))!.isFinished, isFalse);
+    });
+  });
 }

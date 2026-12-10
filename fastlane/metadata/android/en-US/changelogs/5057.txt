@@ -1,3 +1,4 @@
+- When casting to the TV's YouTube, the next video starts on the TV by itself when one ends (with autoplay on, even with the phone screen off).
 - Fixed casting to the TV's own YouTube app: a video picked after leaving YouTube on the TV now opens there (it used to silently do nothing).
 - When YouTube closes on the TV, the phone notices right away and ends casting.
 - Previous/next buttons now follow the phone's queue while casting (they did nothing before).

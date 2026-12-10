@@ -149,6 +149,9 @@ class _CastPickerState extends State<_CastPicker> {
       title: details.title,
       thumbnailUrl: details.thumbnailUrl,
       position: widget.position,
+      length: details.durationSeconds > 0
+          ? Duration(seconds: details.durationSeconds)
+          : null,
     );
     if (!mounted) return;
     setState(() => _sending = false);

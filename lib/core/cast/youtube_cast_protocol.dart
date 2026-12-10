@@ -588,6 +588,7 @@ class CastMediaStatus {
     required this.position,
     this.duration,
     this.title,
+    this.idleReason,
   });
 
   /// Komut gönderirken geri verilmesi gereken oturum kimliği.
@@ -602,6 +603,13 @@ class CastMediaStatus {
   final Duration? duration;
 
   final String? title;
+
+  /// `IDLE` durumunun sebebi (`FINISHED`, `CANCELLED`...); alıcı her zaman
+  /// göndermiyor.
+  final String? idleReason;
+
+  /// Video SONUNA KADAR oynayıp bitti mi.
+  bool get isFinished => isIdle && idleReason == 'FINISHED';
 
   bool get isPlaying => playerState == 'PLAYING';
 
@@ -630,12 +638,21 @@ class CastMediaStatus {
   CastMediaStatus mergeOnto(CastMediaStatus? previous) {
     if (previous == null) return this;
     if (previous.mediaSessionId != mediaSessionId) return this;
+    // Önceki süre, konum onu AŞMIŞSA taşınmıyor: video başındaki reklam
+    // kendi süresini (ör. 6 sn) bildiriyor, reklamdan sonra gelen durumlarda
+    // süre hiç yok. Taşınsaydı 52 dakikalık video "0:06 / 0:06"da takılı
+    // görünüyordu (gerçek cihazda görüldü, 10 Ara 2026).
+    final kept = previous.duration;
+    final carried = kept != null && position <= kept + const Duration(seconds: 2)
+        ? kept
+        : null;
     return CastMediaStatus(
       mediaSessionId: mediaSessionId,
       playerState: playerState,
       position: position,
-      duration: duration ?? previous.duration,
+      duration: duration ?? carried,
       title: title ?? previous.title,
+      idleReason: idleReason,
     );
   }
 }
@@ -659,6 +676,7 @@ CastMediaStatus? parseMediaStatus(Map<String, Object?>? json) {
   final media = entry['media'];
   final metadata = media is Map ? media['metadata'] : null;
   final title = metadata is Map ? metadata['title'] : null;
+  final idleReason = entry['idleReason'];
 
   return CastMediaStatus(
     mediaSessionId: sessionId.toInt(),
@@ -666,6 +684,7 @@ CastMediaStatus? parseMediaStatus(Map<String, Object?>? json) {
     position: _seconds(entry['currentTime']) ?? Duration.zero,
     duration: media is Map ? _seconds(media['duration']) : null,
     title: title is String && title.isNotEmpty ? title : null,
+    idleReason: idleReason is String ? idleReason : null,
   );
 }
 
