@@ -6,3 +6,4 @@
 - Video değişirken bir anlığına eski videonun adı ve süresi görünmüyor.
 - TV bir süre boşta kalınca bağlantı kendiliğinden tazeleniyor.
 - Geri bildirim artık GitHub Discussions'ta.
+- Televizyonu ilgilendirmeyen güncellemeler artık televizyona önerilmeyecek.

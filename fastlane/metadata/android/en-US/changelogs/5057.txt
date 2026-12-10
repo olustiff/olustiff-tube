@@ -6,3 +6,4 @@
 - No more flash of the old video's title and length when switching videos.
 - The connection refreshes by itself after the TV sits idle.
 - Feedback now goes to GitHub Discussions.
+- Updates that don't affect the TV will no longer be offered on the TV.

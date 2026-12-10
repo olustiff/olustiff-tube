@@ -317,34 +317,112 @@ class _TargetTile extends StatelessWidget {
 enum _Path { app, youtube }
 
 /// "oLusTifF ile mi, YouTube ile mi?" — üstte oLusTifF, altta YouTube.
+///
+/// Seçenekler dolgulu, köşeleri yuvarlak kutular: düz liste satırı olarak
+/// düz yazıdan ayırt edilmiyor, basılabileceği anlaşılmıyordu.
 Future<_Path?> _askPath(BuildContext context, String tvName) {
   return showDialog<_Path>(
     context: context,
-    builder: (context) => SimpleDialog(
+    builder: (context) => AlertDialog(
       title: Text(tvName),
-      children: [
-        ListTile(
-          leading: const Icon(Icons.tv),
-          title: Text(tr('oLusTifF ile', 'With oLusTifF')),
-          subtitle: Text(tr(
-            'Televizyondaki oLusTifF uygulamasında açılır. Reklam yok.',
-            'Opens in the oLusTifF app on the TV. No ads.',
-          )),
-          onTap: () => Navigator.of(context).pop(_Path.app),
-        ),
-        ListTile(
-          leading: const Icon(Icons.smart_display_outlined),
-          title: Text(tr('YouTube ile', 'With YouTube')),
-          subtitle: Text(tr(
-            "Televizyonun kendi YouTube uygulamasında açılır. YouTube'un "
-                'reklamları çıkabilir.',
-            "Opens in the TV's own YouTube app. YouTube's ads may show.",
-          )),
-          onTap: () => Navigator.of(context).pop(_Path.youtube),
+      contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PathOption(
+            icon: Icons.tv,
+            title: tr('oLusTifF ile', 'With oLusTifF'),
+            detail: tr(
+              'Televizyondaki oLusTifF uygulamasında açılır. Reklam yok.',
+              'Opens in the oLusTifF app on the TV. No ads.',
+            ),
+            primary: true,
+            onTap: () => Navigator.of(context).pop(_Path.app),
+          ),
+          const SizedBox(height: 12),
+          _PathOption(
+            icon: Icons.smart_display_outlined,
+            title: tr('YouTube ile', 'With YouTube'),
+            detail: tr(
+              "Televizyonun kendi YouTube uygulamasında açılır. YouTube'un "
+                  'reklamları çıkabilir.',
+              "Opens in the TV's own YouTube app. YouTube's ads may show.",
+            ),
+            primary: false,
+            onTap: () => Navigator.of(context).pop(_Path.youtube),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Vazgeç', 'Cancel')),
         ),
       ],
     ),
   );
+}
+
+class _PathOption extends StatelessWidget {
+  const _PathOption({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.primary,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool primary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final background =
+        primary ? scheme.primaryContainer : scheme.surfaceContainerHighest;
+    final foreground =
+        primary ? scheme.onPrimaryContainer : scheme.onSurface;
+    final text = Theme.of(context).textTheme;
+
+    return Material(
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(icon, color: foreground, size: 28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: text.titleMedium?.copyWith(
+                            color: foreground, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(detail,
+                        style: text.bodySmall?.copyWith(color: foreground)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: foreground),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Listenin başlığı.

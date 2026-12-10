@@ -7,6 +7,28 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../i18n/lang.dart';
+import '../ui/tv_mode.dart';
+
+/// Sürüm notuna konunca televizyonlar o sürümü GÖRMEZDEN geliyor.
+///
+/// Neden: değişikliklerin çoğu telefonu ilgilendiriyor (Android Auto,
+/// yansıtma düğmesi, telefon ayarları). Televizyonda güncelleme kumandayla
+/// birkaç adım ve indirme demek; hiçbir şey değiştirmeyen bir güncelleme
+/// için kullanıcıyı uğraştırmanın karşılığı yok. Yayın betiği `--tv-atla`
+/// ile ekliyor (bkz. tool/publish_release.sh). HTML yorumu olduğu için
+/// GitHub'da görünmüyor; uygulama da notları gösterirken siliyor.
+///
+/// Sonraki TV'yi ilgilendiren sürüm, aradakilerin hepsini zaten taşıyor —
+/// atlanan bir şey kaybolmuyor.
+const tvSkipMarker = '<!-- tv: skip -->';
+
+/// Bu sürüm bu cihaza önerilmeli mi.
+bool releaseAppliesTo(String notes, {required bool isTv}) =>
+    !(isTv && notes.contains(tvSkipMarker));
+
+/// Kullanıcıya gösterilecek notlar (iç işaretler ayıklanmış).
+String visibleReleaseNotes(String notes) =>
+    notes.replaceAll(tvSkipMarker, '').trim();
 
 /// Yayınlanmış bir sürüm.
 class AppRelease {
@@ -142,9 +164,15 @@ class UpdateService extends ChangeNotifier {
         return null;
       }
 
+      final body = json['body'] as String? ?? '';
+      if (!releaseAppliesTo(body, isTv: TvMode.isTv.value)) {
+        _available = null;
+        return null;
+      }
+
       final release = AppRelease(
         version: tag,
-        notes: json['body'] as String? ?? '',
+        notes: visibleReleaseNotes(body),
         apkUrl: apk['browser_download_url'] as String,
         sizeBytes: (apk['size'] as num?)?.toInt() ?? 0,
       );

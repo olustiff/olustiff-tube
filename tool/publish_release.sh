@@ -7,11 +7,18 @@
 # linki (releases/latest/download/olustiff.apk) hem de tanınmayan mimariler
 # için yedek olarak duruyor.
 #
-# Kullanım: tool/publish_release.sh <sürüm> <notlar-dosyası>
+# Kullanım: tool/publish_release.sh <sürüm> <notlar-dosyası> [--tv-atla]
+#
+# --tv-atla: değişiklikler televizyonu ilgilendirmiyorsa. Notlara görünmez bir
+# işaret ekleniyor ve televizyonlar bu sürümü önermiyor (bkz.
+# lib/core/update/update_service.dart → tvSkipMarker). Otomatik bakım
+# (çözümleyici güncellemesi) bunu KULLANMAMALI: o düzeltme TV'yi de
+# ilgilendiriyor.
 set -e
 
 VERSION="$1"
 NOTES_FILE="$2"
+TV_ATLA="$3"
 # Sürümler kod deposunda (olustiff/olustiff-tube). Eski sürüm deposu
 # (olustiff/youtube) GEÇİŞ için ayna: kurulu uygulamalar güncellemeyi hâlâ
 # orada arıyor ve yeni adresi ancak onu içeren bir sürümü kurunca öğreniyor.
@@ -25,6 +32,18 @@ if [ -z "$VERSION" ] || [ ! -f "$NOTES_FILE" ]; then
 fi
 
 cd "$APP_DIR"
+
+if [ -n "$TV_ATLA" ]; then
+  if [ "$TV_ATLA" != "--tv-atla" ]; then
+    echo "HATA: bilinmeyen seçenek $TV_ATLA (yalnızca --tv-atla)" >&2
+    exit 1
+  fi
+  NOTLAR_TV=$(mktemp)
+  cat "$NOTES_FILE" > "$NOTLAR_TV"
+  printf '\n\n<!-- tv: skip -->\n' >> "$NOTLAR_TV"
+  NOTES_FILE="$NOTLAR_TV"
+  echo "== televizyonlara önerilmeyecek (--tv-atla) =="
+fi
 
 # Yayın adı ile uygulamanın kendi sürümü aynı olmalı: uygulama içi güncelleme
 # ikisini karşılaştırıyor. Farklıysa kurulu uygulama kendini hep "eski"

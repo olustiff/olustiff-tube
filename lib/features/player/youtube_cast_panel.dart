@@ -174,7 +174,9 @@ class YouTubeCastPanel extends StatelessWidget {
                     label: Text(tr('Televizyonda durdur', 'Stop on TV')),
                     onPressed: cast.isBusy ? null : cast.stopRemote,
                   ),
-                  TextButton.icon(
+                  // Çerçeveli: çerçevesiz hâli düz yazı gibi duruyordu ve
+                  // basılabileceği anlaşılmıyordu.
+                  OutlinedButton.icon(
                     icon: const Icon(Icons.link_off),
                     label: Text(tr('Bağlantıyı kes', 'Disconnect')),
                     onPressed: cast.isBusy ? null : cast.disconnect,
