@@ -127,8 +127,17 @@ Future<void> showTvInstallGuide(BuildContext context, String tvName) {
                   children: [
                     Text(
                       tr(
-                        "Downloader'ı aç, kutuya şu kodu yaz:",
-                        'Open Downloader and type this code:',
+                        // "Kutuya" yetmiyordu: hangi kutu olduğu belli
+                        // değildi. Downloader'ın ana ekranında tek yazı
+                        // kutusu var (adres/arama); ilk açılıştaki izin
+                        // soruları da burada takılınan yer.
+                        "Downloader'ı aç (ilk açılışta izin isterse \"İzin "
+                            'ver" de). Ana ekrandaki adres/arama kutusuna '
+                            'şu kodu yaz ve "Go" düğmesine bas:',
+                        'Open Downloader (if it asks for permission on first '
+                            'launch, allow it). Type this code into the '
+                            'address/search box on its home screen and press '
+                            '"Go":',
                       ),
                     ),
                     const SizedBox(height: 8),
