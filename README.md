@@ -59,6 +59,22 @@ Smaller per-device builds (`olustiff-arm64.apk`, `olustiff-arm32.apk`) are on th
 [releases page](https://github.com/olustiff/olustiff-tube/releases). Most phones use arm64;
 most TVs and TV boxes use arm32.
 
+#### On a TV without a browser
+
+Most Android TVs and TV boxes have no browser. Use the free **Downloader** app by
+[AFTVnews](https://www.aftvnews.com/) instead:
+
+1. On the TV, open the Play Store, search for **Downloader** and install the one
+   with the orange icon made by AFTVnews
+2. Open Downloader, type **`6864990`** into the address/search box on its home
+   screen and press **Go**
+3. Press **Install** on the downloaded file (allow Downloader if asked)
+4. Open oLusTifF on the TV once, so your phone can find it for casting
+
+The code always points to the latest `olustiff.apk`. TVs with a browser can also
+open [aftv.news/6864990](https://aftv.news/6864990). AFTVnews and Downloader are
+not affiliated with oLusTifF.
+
 ### Questions, ideas and bug reports
 
 Ask questions, suggest features or report problems in
@@ -118,6 +134,22 @@ arka planda çalmaya devam eder ve **Android TV**'de kumandayla çalışır.
 Cihaza özel daha küçük dosyalar (`olustiff-arm64.apk`, `olustiff-arm32.apk`)
 [sürümler sayfasında](https://github.com/olustiff/olustiff-tube/releases). Telefonların
 çoğu arm64, televizyon ve TV kutularının çoğu arm32 kullanır.
+
+#### Tarayıcısı olmayan televizyona
+
+Çoğu Android TV'de ve TV kutusunda tarayıcı yok. Bunun yerine
+[AFTVnews](https://www.aftvnews.com/)'in ücretsiz **Downloader** uygulamasını kullan:
+
+1. TV'de Play Store'u aç, **Downloader** diye ara; turuncu simgeli, yapımcısı
+   AFTVnews olanı kur
+2. Downloader'ı aç, ana ekrandaki adres/arama kutusuna **`6864990`** yaz ve
+   **Go**'ya bas
+3. İnen dosyada **Yükle**'ye bas (izin isterse Downloader'a izin ver)
+4. oLusTifF'i TV'de bir kez aç; telefon yansıtma için onu ancak böyle bulur
+
+Kod her zaman en son `olustiff.apk` dosyasına gider. Tarayıcısı olan TV'lerde
+[aftv.news/6864990](https://aftv.news/6864990) adresi de açılabilir. AFTVnews ve
+Downloader'ın oLusTifF ile bir bağı yoktur.
 
 ### Soru, öneri ve hata bildirimi
 
