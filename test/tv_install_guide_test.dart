@@ -7,9 +7,16 @@ void main() {
     expect(tvInstallShortLink, 'aftv.news/$tvInstallCode');
   });
 
-  testWidgets('düğme rehberi açıyor, kod görünüyor, kapanıyor', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(body: TvInstallHintButton(tvName: 'Salon TV')),
+  testWidgets('rehber açılıyor, kod görünüyor, kapanıyor', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => OutlinedButton(
+            onPressed: () => showTvInstallGuide(context, 'Salon TV'),
+            child: const Text('aç'),
+          ),
+        ),
+      ),
     ));
     await tester.tap(find.byType(OutlinedButton));
     await tester.pumpAndSettle();

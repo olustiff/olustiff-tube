@@ -17,34 +17,6 @@ const tvInstallCode = '6864990';
 /// Aynı kodun tarayıcıda açılan kısa linki (tarayıcısı olan TV'ler için).
 const tvInstallShortLink = 'aftv.news/$tvInstallCode';
 
-/// TV kutusunun altındaki ikincil düğme: "Bu TV'de oLusTifF bulunamadı".
-///
-/// Yalnızca televizyonun KENDİ YouTube'u bulunup oLusTifF alıcısı cevap
-/// vermediğinde gösteriliyor. Dil yumuşak, çünkü "kurulu değil" kesin
-/// bilinemiyor: kurulup hiç açılmamış uygulama da cevap vermiyor.
-class TvInstallHintButton extends StatelessWidget {
-  const TvInstallHintButton({super.key, required this.tvName});
-
-  final String tvName;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        icon: const Icon(Icons.download_for_offline_outlined),
-        label: Text(
-          tr(
-            "Bu TV'de oLusTifF bulunamadı — kurmak ister misin?",
-            'oLusTifF not found on this TV — install it?',
-          ),
-        ),
-        onPressed: () => showTvInstallGuide(context, tvName),
-      ),
-    );
-  }
-}
-
 /// TV kumandasıyla izlenecek kurulum adımları.
 Future<void> showTvInstallGuide(BuildContext context, String tvName) {
   return showDialog<void>(

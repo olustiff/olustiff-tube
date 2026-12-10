@@ -319,8 +319,8 @@ class _TargetTile extends StatelessWidget {
           )
         : youtube != null
         ? tr(
-            "${target.host} · Televizyonun kendi YouTube'u",
-            "${target.host} · TV's own YouTube app",
+            "${target.host} · YouTube ile (oLusTifF bulunamadı)",
+            '${target.host} · With YouTube (oLusTifF not found)',
           )
         : tr(
             '${target.host} · oLusTifF alıcısı',
@@ -337,42 +337,57 @@ class _TargetTile extends StatelessWidget {
       onTap: !enabled
           ? null
           : () async {
-              if (!target.hasBoth) {
-                youtube != null ? onSendToYouTube(youtube) : onSendToApp(ours!);
+              // Yalnızca oLusTifF var: sorulacak bir şey yok.
+              if (youtube == null) {
+                onSendToApp(ours!);
                 return;
               }
-              final choice = await _askPath(context, target.name);
-              if (choice == _Path.app) onSendToApp(ours!);
-              if (choice == _Path.youtube) onSendToYouTube(youtube!);
+              // YouTube varsa HER ZAMAN soruluyor; oLusTifF bulunamadıysa
+              // üstteki seçenek kurulum rehberine götürüyor. Kurulum ayrı
+              // bir düğme olarak TV listesinde duruyordu ve yeri yanlış
+              // geliyordu: karar bu pencerede veriliyor (geri bildirim,
+              // 10 Ara 2026).
+              final choice = await _askPath(
+                context,
+                target.name,
+                oursFound: ours != null,
+              );
+              if (!context.mounted) return;
+              switch (choice) {
+                case _Path.app:
+                  onSendToApp(ours!);
+                case _Path.install:
+                  await showTvInstallGuide(context, target.name);
+                case _Path.youtube:
+                  onSendToYouTube(youtube);
+                case null:
+                  break;
+              }
             },
     );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          box,
-          // Kendi YouTube'u var ama oLusTifF cevap vermiyor: büyük ihtimalle
-          // kurulu değil. Ana dokunuş (YouTube'a gönder) değişmiyor; kurulum
-          // ayrı, ikincil bir düğme.
-          if (youtube != null && ours == null) ...[
-            const SizedBox(height: 6),
-            TvInstallHintButton(tvName: target.name),
-          ],
-        ],
-      ),
+      child: box,
     );
   }
 }
 
-enum _Path { app, youtube }
+enum _Path { app, install, youtube }
 
 /// "oLusTifF ile mi, YouTube ile mi?" — üstte oLusTifF, altta YouTube.
 ///
 /// Seçenekler dolgulu, köşeleri yuvarlak kutular: düz liste satırı olarak
 /// düz yazıdan ayırt edilmiyor, basılabileceği anlaşılmıyordu.
-Future<_Path?> _askPath(BuildContext context, String tvName) {
+///
+/// [oursFound] yanlışsa televizyonda oLusTifF cevap vermedi: üstteki seçenek
+/// kurulum rehberini açıyor. Kesin "kurulu değil" denmiyor — kurulu ama hiç
+/// açılmamış uygulama da cevap vermiyor.
+Future<_Path?> _askPath(
+  BuildContext context,
+  String tvName, {
+  required bool oursFound,
+}) {
   return showDialog<_Path>(
     context: context,
     builder: (context) => AlertDialog(
@@ -382,16 +397,30 @@ Future<_Path?> _askPath(BuildContext context, String tvName) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _PathOption(
-            icon: Icons.tv,
-            title: tr('oLusTifF ile', 'With oLusTifF'),
-            detail: tr(
-              'Televizyondaki oLusTifF uygulamasında açılır. Reklam yok.',
-              'Opens in the oLusTifF app on the TV. No ads.',
+          if (oursFound)
+            _PathOption(
+              icon: Icons.tv,
+              title: tr('oLusTifF ile', 'With oLusTifF'),
+              detail: tr(
+                'Televizyondaki oLusTifF uygulamasında açılır. Reklam yok.',
+                'Opens in the oLusTifF app on the TV. No ads.',
+              ),
+              primary: true,
+              onTap: () => Navigator.of(context).pop(_Path.app),
+            )
+          else
+            _PathOption(
+              icon: Icons.download_outlined,
+              title: tr('oLusTifF ile', 'With oLusTifF'),
+              detail: tr(
+                'Bu TV\'de oLusTifF bulunamadı. Reklamsız izlemek için '
+                    'kurmaya dokun.',
+                "oLusTifF wasn't found on this TV. Tap to install it and "
+                    'watch without ads.',
+              ),
+              primary: true,
+              onTap: () => Navigator.of(context).pop(_Path.install),
             ),
-            primary: true,
-            onTap: () => Navigator.of(context).pop(_Path.app),
-          ),
           const SizedBox(height: 12),
           _PathOption(
             icon: Icons.smart_display_outlined,
