@@ -69,8 +69,14 @@ Future<void> showTvInstallGuide(BuildContext context, String tvName) {
                 '1',
                 Text(
                   tr(
-                    "TV'de Play Store'u aç, \"Downloader\" uygulamasını ara ve kur.",
-                    'Open the Play Store on the TV, search for "Downloader" and install it.',
+                    // Tam ad şart: mağazada "Downloader" adlı başka
+                    // (reklam dolu ya da sahte) uygulamalar da var.
+                    "TV'de Play Store'u aç, \"Downloader by AFTVnews\" "
+                        'uygulamasını ara ve kur (turuncu simgeli, '
+                        'yapımcısı AFTVnews).',
+                    'Open the Play Store on the TV, search for "Downloader by '
+                        'AFTVnews" and install it (orange icon, made by '
+                        'AFTVnews).',
                   ),
                 ),
               ),
