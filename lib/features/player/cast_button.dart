@@ -7,6 +7,7 @@ import '../../core/cast/youtube_cast_controller.dart';
 import '../../core/cast/youtube_cast_protocol.dart';
 import '../../core/playback/playback_coordinator.dart';
 import 'cast_disconnect.dart';
+import 'tv_install_guide.dart';
 import '../../core/i18n/lang.dart';
 
 /// tr("TV'ye gönder", 'Cast to TV') düğmesi.
@@ -328,26 +329,38 @@ class _TargetTile extends StatelessWidget {
 
     // Seçim penceresindeki seçeneklerle AYNI kutu: düz liste satırı
     // basılabileceği anlaşılmayan düz yazı gibi duruyordu.
+    final box = _PathOption(
+      icon: youtube != null ? Icons.smart_display_outlined : Icons.tv,
+      title: target.name,
+      detail: subtitle,
+      primary: false,
+      onTap: !enabled
+          ? null
+          : () async {
+              if (!target.hasBoth) {
+                youtube != null ? onSendToYouTube(youtube) : onSendToApp(ours!);
+                return;
+              }
+              final choice = await _askPath(context, target.name);
+              if (choice == _Path.app) onSendToApp(ours!);
+              if (choice == _Path.youtube) onSendToYouTube(youtube!);
+            },
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: _PathOption(
-        icon: youtube != null ? Icons.smart_display_outlined : Icons.tv,
-        title: target.name,
-        detail: subtitle,
-        primary: false,
-        onTap: !enabled
-            ? null
-            : () async {
-                if (!target.hasBoth) {
-                  youtube != null
-                      ? onSendToYouTube(youtube)
-                      : onSendToApp(ours!);
-                  return;
-                }
-                final choice = await _askPath(context, target.name);
-                if (choice == _Path.app) onSendToApp(ours!);
-                if (choice == _Path.youtube) onSendToYouTube(youtube!);
-              },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          box,
+          // Kendi YouTube'u var ama oLusTifF cevap vermiyor: büyük ihtimalle
+          // kurulu değil. Ana dokunuş (YouTube'a gönder) değişmiyor; kurulum
+          // ayrı, ikincil bir düğme.
+          if (youtube != null && ours == null) ...[
+            const SizedBox(height: 6),
+            TvInstallHintButton(tvName: target.name),
+          ],
+        ],
       ),
     );
   }

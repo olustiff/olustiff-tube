@@ -7,3 +7,4 @@
 - TV bir süre boşta kalınca bağlantı kendiliğinden tazeleniyor.
 - Geri bildirim artık GitHub Discussions'ta.
 - Televizyonu ilgilendirmeyen güncellemeler artık televizyona önerilmeyecek.
+- TV'de oLusTifF bulunamazsa, TV'ye nasıl kurulacağı (Downloader kodu 6864990) adım adım gösteriliyor.
