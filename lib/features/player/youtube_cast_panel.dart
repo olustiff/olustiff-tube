@@ -3,6 +3,7 @@ import 'package:olustiff/core/ui/thumb_image.dart';
 
 import '../../core/cast/youtube_cast_controller.dart';
 import '../../core/i18n/lang.dart';
+import '../../core/playback/playback_coordinator.dart';
 
 /// Televizyonun kendi YouTube'una gönderilirken oynatma ekranının yerini alan
 /// kumanda.
@@ -20,6 +21,19 @@ import '../../core/i18n/lang.dart';
 ///   kötü.
 class YouTubeCastPanel extends StatelessWidget {
   const YouTubeCastPanel({super.key});
+
+  /// Önceki/sonraki TELEFONUN kuyruğundan seçilip televizyona gönderiliyor
+  /// (bkz. [PlaybackCoordinator.playNext]). Gönderilemezse hata zaten
+  /// [YouTubeCastController.lastError] üzerinden ekranda gösteriliyor;
+  /// burada yalnızca yakalanmamış hata bırakılmıyor.
+  static Future<void> _step({required bool forward}) async {
+    final coordinator = PlaybackCoordinator.instance;
+    try {
+      await (forward ? coordinator.playNext() : coordinator.playPrevious());
+    } catch (e) {
+      debugPrint('youtube-cast: sıradaki gönderilemedi: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +110,7 @@ class YouTubeCastPanel extends StatelessWidget {
                   IconButton(
                     tooltip: tr('Önceki', 'Previous'),
                     icon: const Icon(Icons.skip_previous),
-                    onPressed: cast.isBusy ? null : cast.previous,
+                    onPressed: cast.isBusy ? null : () => _step(forward: false),
                   ),
                   const SizedBox(width: 8),
                   if (cast.hasLiveStatus)
@@ -133,7 +147,7 @@ class YouTubeCastPanel extends StatelessWidget {
                   IconButton(
                     tooltip: tr('Sonraki', 'Next'),
                     icon: const Icon(Icons.skip_next),
-                    onPressed: cast.isBusy ? null : cast.next,
+                    onPressed: cast.isBusy ? null : () => _step(forward: true),
                   ),
                 ],
               ),

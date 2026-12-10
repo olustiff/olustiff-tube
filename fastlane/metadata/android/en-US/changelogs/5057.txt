@@ -1,0 +1,6 @@
+- Fixed casting to the TV's own YouTube app: a video picked after leaving YouTube on the TV now opens there (it used to silently do nothing).
+- When YouTube closes on the TV, the phone notices right away and ends casting.
+- Previous/next buttons now follow the phone's queue while casting (they did nothing before).
+- No more flash of the old video's title and length when switching videos.
+- The connection refreshes by itself after the TV sits idle.
+- Feedback now goes to GitHub Discussions.

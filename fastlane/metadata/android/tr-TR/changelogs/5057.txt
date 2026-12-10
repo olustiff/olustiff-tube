@@ -1,0 +1,6 @@
+- Televizyonun kendi YouTube'una yansıtma düzeltildi: TV'de YouTube'dan çıkıldıktan sonra seçilen video artık TV'de açılıyor (eskiden hata vermeden hiçbir şey olmuyordu).
+- TV'de YouTube kapanınca telefon bunu hemen anlıyor ve yansıtmayı bitiriyor.
+- Yansıtırken önceki/sonraki düğmeleri telefondaki sırayla çalışıyor (eskiden hiçbir şey yapmıyordu).
+- Video değişirken bir anlığına eski videonun adı ve süresi görünmüyor.
+- TV bir süre boşta kalınca bağlantı kendiliğinden tazeleniyor.
+- Geri bildirim artık GitHub Discussions'ta.

@@ -455,7 +455,7 @@ class PlaybackCoordinator extends ChangeNotifier {
     // televizyonda çalanla değil, telefonda kalanla eşitlerdi: kullanıcı
     // televizyonda başka bir video izlerken telefonda eski başlığı görüyor,
     // düğmeler de başka bir şeyi yönetiyor gibi oluyordu.
-    if (CastController.instance.isCasting) return;
+    if (_castingAnywhere) return;
     if (_details?.videoId == videoId) return;
     if (_syncFailedFor == videoId) return;
 
@@ -540,15 +540,32 @@ class PlaybackCoordinator extends ChangeNotifier {
   /// Yayın açıkken kuyrukta ilerleme TELEVİZYONDA yaşıyor (kuyruğu oraya
   /// gönderdik); telefonun kendi oynatıcısına komut vermek sessiz bir
   /// oynatıcıyı ilerletmekten başka işe yaramazdı.
-  Future<void> playNext() =>
-      CastController.instance.isCasting
-          ? CastController.instance.next()
-          : _playback.next();
+  ///
+  /// Televizyonun KENDİ YouTube'una gönderilirken ise kuyruk TELEFONDA:
+  /// oraya her seferinde tek video gidiyor, yani YouTube'un "sonraki"
+  /// komutunun gidecek bir yeri yok. Gerçek cihazda ölçüldü (10 Ara 2026):
+  /// düğme hiçbir şey yapmıyordu. Sıradaki video telefonun kuyruğundan
+  /// seçilip televizyona gönderiliyor.
+  Future<void> playNext() {
+    if (CastController.instance.isCasting) {
+      return CastController.instance.next();
+    }
+    if (YouTubeCastController.instance.isCasting) {
+      final next = upcoming.firstOrNull;
+      return next == null ? Future.value() : playQueueIndex(next.index);
+    }
+    return _playback.next();
+  }
 
-  Future<void> playPrevious() =>
-      CastController.instance.isCasting
-          ? CastController.instance.previous()
-          : _playback.previous();
+  Future<void> playPrevious() {
+    if (CastController.instance.isCasting) {
+      return CastController.instance.previous();
+    }
+    if (YouTubeCastController.instance.isCasting) {
+      return _index > 0 ? playQueueIndex(_index - 1) : Future.value();
+    }
+    return _playback.previous();
+  }
 
   /// Kuyruktan belirli bir videoya atlar.
   ///
@@ -556,7 +573,8 @@ class PlaybackCoordinator extends ChangeNotifier {
   /// (televizyon kendi ilgili videolarını da katıyor); bu yüzden "kaçıncı
   /// sıradaki" değil, videonun KENDİSİ gönderiliyor.
   Future<void> playQueueIndex(int index) async {
-    if (!CastController.instance.isCasting) {
+    if (!CastController.instance.isCasting &&
+        !YouTubeCastController.instance.isCasting) {
       return _playback.playQueueIndex(index);
     }
     final target = _queue.elementAtOrNull(index)?.videoId;
@@ -577,12 +595,33 @@ class PlaybackCoordinator extends ChangeNotifier {
     if (CastController.instance.isCasting) {
       return CastController.instance.resume();
     }
+    if (YouTubeCastController.instance.isCasting) {
+      return YouTubeCastController.instance.play();
+    }
     await _playback.resume();
   }
 
-  Future<void> pause() => CastController.instance.isCasting
-      ? CastController.instance.pause()
-      : _playback.pause();
+  Future<void> pause() {
+    if (CastController.instance.isCasting) {
+      return CastController.instance.pause();
+    }
+    if (YouTubeCastController.instance.isCasting) {
+      return YouTubeCastController.instance.pause();
+    }
+    return _playback.pause();
+  }
+
+  /// Bir yere (oLusTifF alıcısı ya da televizyonun kendi YouTube'u)
+  /// yansıtılıyor mu.
+  ///
+  /// Telefonun duraklatılmış oynatıcısı yansıtma sırasında da SON yüklediği
+  /// parçayı bildirmeye devam ediyor. Eskiden yalnızca oLusTifF alıcısı
+  /// hesaba katılıyordu; YouTube'a yansıtırken o eski bildirim kuyruktaki
+  /// yeri başa geri yazıyordu ve "önceki" düğmesi hiçbir şey yapmıyordu
+  /// (gerçek cihazda görüldü, 10 Ara 2026).
+  bool get _castingAnywhere =>
+      CastController.instance.isCasting ||
+      YouTubeCastController.instance.isCasting;
 
   /// Bulunulan yerden [offset] kadar sarar.
   /// Native'in bildirdiği ses/video modunu alır.
@@ -598,7 +637,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   /// Yansıtma sırasında da dinlenmiyor: o an çalan şey TV'de, yerel
   /// oynatıcının durumu arayüzü yanıltırdı ([syncFromNative] ile aynı kural).
   void updateAudioOnly(bool value) {
-    if (CastController.instance.isCasting) return;
+    if (_castingAnywhere) return;
     if (_loading || _audioOnly == value) return;
     _audioOnly = value;
     notifyListeners();
@@ -609,7 +648,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   /// Durum akışından besleniyor; karıştırma açılıp kapandığında ya da kuyruk
   /// değiştiğinde sıra da değişiyor.
   void updatePlayOrder(List<int> order) {
-    if (CastController.instance.isCasting) return;
+    if (_castingAnywhere) return;
     if (_playOrder.length == order.length) {
       var same = true;
       for (var i = 0; i < order.length; i++) {
@@ -695,9 +734,13 @@ class PlaybackCoordinator extends ChangeNotifier {
   Future<void> seekBy(Duration offset, Duration current) {
     final target = current + offset;
     final clamped = target < Duration.zero ? Duration.zero : target;
-    return CastController.instance.isCasting
-        ? CastController.instance.seekTo(clamped)
-        : _playback.seekTo(clamped);
+    if (CastController.instance.isCasting) {
+      return CastController.instance.seekTo(clamped);
+    }
+    if (YouTubeCastController.instance.isCasting) {
+      return YouTubeCastController.instance.seekTo(clamped);
+    }
+    return _playback.seekTo(clamped);
   }
 
   Future<void> setAutoplay(bool value) async {
@@ -711,7 +754,7 @@ class PlaybackCoordinator extends ChangeNotifier {
   void handleStoppedExternally() {
     // Yayın açıkken telefonun oynatıcısı zaten susturuldu; onun "durdum"
     // demesi televizyonda çalanı ekrandan silmemeli.
-    if (CastController.instance.isCasting) return;
+    if (_castingAnywhere) return;
     // Yeni bir medya hazırlanıyorsa bu, henüz medya yüklenmemiş olmasından
     // kaynaklanan geçici bir durumdur; temizlemek hazırlığı bozardı.
     if (_loading) return;

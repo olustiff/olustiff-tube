@@ -245,6 +245,24 @@ class CastChannel {
       .where((status) => status != null)
       .cast<CastMediaStatus>();
 
+  /// Televizyondaki YouTube KAPANDI (kullanıcı geri tuşuyla çıktı, ana
+  /// ekrana döndü, başka uygulama açtı).
+  ///
+  /// Alıcı her uygulama değişiminde `RECEIVER_STATUS` yayınlıyor; listede
+  /// YouTube yoksa kapanmıştır. Cast bağlantısı bu durumda AYAKTA kalıyor,
+  /// yani bağlantının kopmasını beklemek yetmiyordu: telefon "televizyonda
+  /// çalıyor" demeye ve konum çubuğunu ilerletmeye devam ediyordu.
+  Stream<void> get youTubeClosed => _messages.stream.where((m) {
+        if (m.namespace != CastNamespace.receiver) return false;
+        final json = m.json;
+        if (json?['type'] != 'RECEIVER_STATUS') return false;
+        final status = json?['status'];
+        if (status is! Map) return false;
+        final apps = status['applications'];
+        if (apps is! List) return true;
+        return !apps.any((a) => a is Map && a['appId'] == youtubeReceiverAppId);
+      });
+
   /// Televizyondan durumunu bildirmesini ister.
   ///
   /// Cevap BEKLENMİYOR: gelen durum zaten [mediaStatuses] akışından geçiyor,

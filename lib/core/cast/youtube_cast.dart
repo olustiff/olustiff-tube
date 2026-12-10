@@ -98,13 +98,13 @@ class LoungeSessionClient {
   static Future<String> _fetchToken(http.Client client, String screenId) async {
     final http.Response response;
     try {
-      response = await client
+      response = await _retryOnce(() => client
           .post(
             Uri.parse(_pairingUrl),
             headers: _formHeaders,
             body: {'screen_ids': screenId},
           )
-          .timeout(_timeout);
+          .timeout(_timeout));
     } catch (e) {
       debugPrint('youtube-cast: Lounge belirteci alınamadı: $e');
       // Buraya kadarki her şey yerel ağdaydı; ilk internet adımı burası.
@@ -139,7 +139,7 @@ class LoungeSessionClient {
   ) async {
     final http.Response response;
     try {
-      response = await client
+      response = await _retryOnce(() => client
           .post(
             Uri.parse(_bindUrl).replace(
               queryParameters: {
@@ -152,7 +152,7 @@ class LoungeSessionClient {
             // `count=0`: bu istek komut taşımıyor, yalnızca oturum açıyor.
             body: {'count': '0'},
           )
-          .timeout(_timeout);
+          .timeout(_timeout));
     } catch (e) {
       debugPrint('youtube-cast: Lounge oturumu açılamadı: $e');
       throw CastException(tr('Televizyondaki YouTube ile bağlantı kurulamadı.',
@@ -177,6 +177,28 @@ class LoungeSessionClient {
           'Could not set up the YouTube session on the TV.'));
     }
     return session;
+  }
+
+  /// İsteği, bağlantı hatasında BİR KEZ yeniden dener.
+  ///
+  /// Sebep ölçüldü (10 Ara 2026, gerçek cihaz): yayın bir süre boşta
+  /// kalınca sunucu, istemcinin havuzda tuttuğu bağlantıyı sessizce
+  /// kapatıyor. Oturumu tazelemek için giden ilk istek o ölü bağlantıya
+  /// yazılıyor ve `Connection closed before full header was received` ile
+  /// düşüyor; ikinci deneme yeni bağlantı açtığı için geçiyor. Yalnızca
+  /// oturum açan istekler için kullanılıyor: bunları tekrarlamak zararsız,
+  /// komutları tekrarlamak ise televizyonda iki kez uygulanabilirdi.
+  /// Zaman aşımı tekrarlanmıyor — bağlantı gerçekten yoksa beklemeyi
+  /// ikiye katlamaktan başka işe yaramaz.
+  static Future<http.Response> _retryOnce(
+    Future<http.Response> Function() send,
+  ) async {
+    try {
+      return await send();
+    } on http.ClientException catch (e) {
+      debugPrint('youtube-cast: bağlantı düştü, yeniden deneniyor: $e');
+      return send();
+    }
   }
 
   /// Videoyu televizyonda açar.

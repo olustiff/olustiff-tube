@@ -162,21 +162,20 @@ class YouTubeCastController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Aynı televizyona yeniden gönderiliyorsa kanal korunuyor: her videoda
-      // YouTube'u kapatıp açmak ekranı karartıyordu.
-      var channel = _channel;
-      var lounge = _lounge;
-      if (channel == null || _device != target) {
-        await _teardown();
-        channel = await CastChannel.connect(target.host);
-        final screenId = await channel.launchYouTube();
-        lounge = await LoungeSessionClient.open(screenId);
-        _channel = channel;
-        _lounge = lounge;
-        _watchStatus(channel);
+      final reuse = _channel != null && _lounge != null && _device == target;
+      try {
+        final lounge = reuse ? await _ensureYouTube() : await _connect(target);
+        _forgetStatus();
+        await lounge.playVideo(videoId, position: position);
+      } on CastException {
+        // Eldeki bağlantı bayatlamış olabilir (televizyon uyudu, ağ değişti):
+        // bir kez sıfırdan kurup dene. Sıfırdan kurulan zaten başarısızsa
+        // tekrar denemek yalnızca hatayı geciktirir.
+        if (!reuse) rethrow;
+        final lounge = await _connect(target);
+        _forgetStatus();
+        await lounge.playVideo(videoId, position: position);
       }
-
-      await lounge!.playVideo(videoId, position: position);
 
       _device = target;
       _title = title;
@@ -206,6 +205,61 @@ class YouTubeCastController extends ChangeNotifier {
     _busy = false;
     notifyListeners();
     return true;
+  }
+
+  /// Televizyona sıfırdan bağlanır: Cast kanalı, YouTube, Lounge.
+  Future<LoungeSessionClient> _connect(YouTubeCastDevice target) async {
+    await _teardown();
+    final channel = await CastChannel.connect(target.host);
+    _channel = channel;
+    final screenId = await channel.launchYouTube();
+    final lounge = await LoungeSessionClient.open(screenId);
+    _lounge = lounge;
+    _youTubeSession = channel.youTubeSessionId;
+    _watchStatus(channel);
+    return lounge;
+  }
+
+  /// Aynı televizyona yeni video gönderilmeden önce YouTube'un HÂLÂ açık
+  /// olduğundan emin olur.
+  ///
+  /// Gerekli, çünkü kullanıcı televizyonda YouTube'dan çıkınca (geri tuşu,
+  /// ana ekran) Cast bağlantısı ayakta kalıyor ve Lounge komutu HATASIZ
+  /// kabul ediyor — ama televizyonda hiçbir şey açılmıyor. Gerçek cihazda
+  /// ölçüldü (10 Ara 2026): YouTube kapatıldıktan sonra gönderilen video
+  /// "başarılı" döndü, televizyon hiçbir durum bildirmedi. Kullanıcı bunu
+  /// "videoya bastım, televizyona gitmedi" diye görüyordu.
+  ///
+  /// `LAUNCH` YouTube açıksa yeniden başlatmıyor, yalnızca oturumunu
+  /// döndürüyor; yerel ağda bir tur, ekran kararmıyor. Oturum değiştiyse
+  /// (YouTube kapanıp yeniden açıldı) eski Lounge oturumu artık ölü bir
+  /// ekrana bağlı: yenisi açılıyor.
+  Future<LoungeSessionClient> _ensureYouTube() async {
+    final channel = _channel!;
+    final screenId = await channel.launchYouTube();
+    if (channel.youTubeSessionId == _youTubeSession && _lounge != null) {
+      return _lounge!;
+    }
+    debugPrint('youtube-cast: televizyonda YouTube yeniden açıldı');
+    _lounge?.close();
+    final lounge = await LoungeSessionClient.open(screenId);
+    _lounge = lounge;
+    _youTubeSession = channel.youTubeSessionId;
+    return lounge;
+  }
+
+  /// Televizyondaki YouTube uygulama oturumu; yeniden açılınca değişir.
+  String? _youTubeSession;
+
+  /// Önceki videonun durumunu unutur.
+  ///
+  /// Alıcı videolar arasında AYNI `mediaSessionId`'yi kullanıyor (gerçek
+  /// cihazda ölçüldü), yani [CastMediaStatus.mergeOnto] eski videonun süresini
+  /// ve başlığını yenisinin üstüne taşıyordu: yeni video yüklenirken birkaç
+  /// saniye eski süre ve eski başlık görünüyordu.
+  void _forgetStatus() {
+    _status = null;
+    _statusAt = null;
   }
 
   /// Yayın açıkken televizyondaki videoyu değiştirir.
@@ -316,6 +370,14 @@ class YouTubeCastController extends ChangeNotifier {
         if (identical(channel, _channel)) unawaited(disconnect());
       },
     );
+    // Televizyonda YouTube'dan çıkıldı: yayın bitti say. Bir komut sürerken
+    // (YouTube yeniden açılıyor olabilir) gelen ara durumlar yok sayılıyor.
+    _closedSubscription?.cancel();
+    _closedSubscription = channel.youTubeClosed.listen((_) {
+      if (_busy || !identical(channel, _channel)) return;
+      debugPrint('youtube-cast: televizyonda YouTube kapandı, yayın bitti');
+      unawaited(disconnect());
+    });
     _statusTimer?.cancel();
     _statusTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -330,9 +392,13 @@ class YouTubeCastController extends ChangeNotifier {
     notifyListeners();
   }
 
+  StreamSubscription<void>? _closedSubscription;
+
   void _clearStatus() {
     _statusSubscription?.cancel();
     _statusSubscription = null;
+    _closedSubscription?.cancel();
+    _closedSubscription = null;
     _statusTimer?.cancel();
     _statusTimer = null;
     _status = null;
@@ -423,6 +489,7 @@ class YouTubeCastController extends ChangeNotifier {
     _clearStatus();
     _lounge?.close();
     _lounge = null;
+    _youTubeSession = null;
     await _channel?.close();
     _channel = null;
   }
