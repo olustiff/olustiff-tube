@@ -34,7 +34,9 @@ class CastButton extends StatelessWidget {
         final active = cast.isCasting || youtube.isCasting;
         final name = cast.device?.name ?? youtube.device?.name;
         return IconButton(
-          tooltip: active ? tr('$name cihazına gönderiliyor', 'Casting to $name') : tr("TV'ye gönder", 'Cast to TV'),
+          tooltip: active
+              ? tr('$name cihazına gönderiliyor', 'Casting to $name')
+              : tr("TV'ye gönder", 'Cast to TV'),
           icon: Icon(active ? Icons.cast_connected : Icons.cast),
           color: active ? Theme.of(context).colorScheme.primary : null,
           onPressed: () => showCastPicker(context, position: positionOf()),
@@ -131,7 +133,14 @@ class _CastPickerState extends State<_CastPicker> {
     // başarı bildiriliyor — yoksa aynı hata iki kez belirirdi.
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('${device.name} cihazında açılıyor…', 'Opening on ${device.name}…'))),
+        SnackBar(
+          content: Text(
+            tr(
+              '${device.name} cihazında açılıyor…',
+              'Opening on ${device.name}…',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -160,7 +169,14 @@ class _CastPickerState extends State<_CastPicker> {
     final messenger = ScaffoldMessenger.of(context);
     if (ok) {
       messenger.showSnackBar(
-        SnackBar(content: Text(tr("${device.name} · YouTube'da açılıyor…", '${device.name} · Opening in YouTube…'))),
+        SnackBar(
+          content: Text(
+            tr(
+              "${device.name} · YouTube'da açılıyor…",
+              '${device.name} · Opening in YouTube…',
+            ),
+          ),
+        ),
       );
     } else {
       // Bu yolun hatasını oynatma ekranı izlemiyor; burada gösterilmezse
@@ -204,7 +220,12 @@ class _CastPickerState extends State<_CastPicker> {
             ListTile(
               leading: const Icon(Icons.cast_connected),
               title: Text(_cast.device!.name),
-              subtitle: Text(tr('Şu an bu cihaza gönderiliyor', 'Casting to this device now')),
+              subtitle: Text(
+                tr(
+                  'Şu an bu cihaza gönderiliyor',
+                  'Casting to this device now',
+                ),
+              ),
               trailing: TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
@@ -217,7 +238,12 @@ class _CastPickerState extends State<_CastPicker> {
             ListTile(
               leading: const Icon(Icons.smart_display),
               title: Text(_youtube.device!.name),
-              subtitle: Text(tr("Şu an televizyonun YouTube'unda", "Playing in the TV's YouTube app")),
+              subtitle: Text(
+                tr(
+                  "Şu an televizyonun YouTube'unda",
+                  "Playing in the TV's YouTube app",
+                ),
+              ),
               trailing: TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
@@ -230,7 +256,10 @@ class _CastPickerState extends State<_CastPicker> {
           if (targets.isNotEmpty) ...[
             _SectionHeader(
               title: tr('Televizyonlar', 'TVs'),
-              subtitle: tr('Sarma, oynat/duraklat ve ses telefondan', 'Seek, play/pause and volume from your phone'),
+              subtitle: tr(
+                'Sarma, oynat/duraklat ve ses telefondan',
+                'Seek, play/pause and volume from your phone',
+              ),
             ),
             for (final target in targets)
               _TargetTile(
@@ -283,33 +312,43 @@ class _TargetTile extends StatelessWidget {
     final ours = target.ours;
 
     final subtitle = target.hasBoth
-        ? tr('${target.host} · oLusTifF ya da YouTube ile',
-            '${target.host} · With oLusTifF or YouTube')
+        ? tr(
+            '${target.host} · oLusTifF ya da YouTube ile',
+            '${target.host} · With oLusTifF or YouTube',
+          )
         : youtube != null
-            ? tr("${target.host} · Televizyonun kendi YouTube'u",
-                "${target.host} · TV's own YouTube app")
-            : tr('${target.host} · oLusTifF alıcısı',
-                '${target.host} · oLusTifF receiver');
+        ? tr(
+            "${target.host} · Televizyonun kendi YouTube'u",
+            "${target.host} · TV's own YouTube app",
+          )
+        : tr(
+            '${target.host} · oLusTifF alıcısı',
+            '${target.host} · oLusTifF receiver',
+          );
 
-    return ListTile(
-      leading: Icon(
-        youtube != null ? Icons.smart_display_outlined : Icons.tv,
+    // Seçim penceresindeki seçeneklerle AYNI kutu: düz liste satırı
+    // basılabileceği anlaşılmayan düz yazı gibi duruyordu.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: _PathOption(
+        icon: youtube != null ? Icons.smart_display_outlined : Icons.tv,
+        title: target.name,
+        detail: subtitle,
+        primary: false,
+        onTap: !enabled
+            ? null
+            : () async {
+                if (!target.hasBoth) {
+                  youtube != null
+                      ? onSendToYouTube(youtube)
+                      : onSendToApp(ours!);
+                  return;
+                }
+                final choice = await _askPath(context, target.name);
+                if (choice == _Path.app) onSendToApp(ours!);
+                if (choice == _Path.youtube) onSendToYouTube(youtube!);
+              },
       ),
-      title: Text(target.name),
-      subtitle: Text(subtitle),
-      enabled: enabled,
-      trailing: target.hasBoth ? const Icon(Icons.chevron_right) : null,
-      onTap: !enabled
-          ? null
-          : () async {
-              if (!target.hasBoth) {
-                youtube != null ? onSendToYouTube(youtube) : onSendToApp(ours!);
-                return;
-              }
-              final choice = await _askPath(context, target.name);
-              if (choice == _Path.app) onSendToApp(ours!);
-              if (choice == _Path.youtube) onSendToYouTube(youtube!);
-            },
     );
   }
 }
@@ -377,47 +416,58 @@ class _PathOption extends StatelessWidget {
   final String title;
   final String detail;
   final bool primary;
-  final VoidCallback onTap;
+
+  /// null: devre dışı (gönderim sürerken).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final background =
-        primary ? scheme.primaryContainer : scheme.surfaceContainerHighest;
-    final foreground =
-        primary ? scheme.onPrimaryContainer : scheme.onSurface;
+    final background = primary
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHighest;
+    final foreground = primary ? scheme.onPrimaryContainer : scheme.onSurface;
     final text = Theme.of(context).textTheme;
 
-    return Material(
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Icon(icon, color: foreground, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(icon, color: foreground, size: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
                         style: text.titleMedium?.copyWith(
-                            color: foreground, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(detail,
-                        style: text.bodySmall?.copyWith(color: foreground)),
-                  ],
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        detail,
+                        style: text.bodySmall?.copyWith(color: foreground),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: foreground),
-            ],
+                Icon(Icons.chevron_right, color: foreground),
+              ],
+            ),
           ),
         ),
       ),
@@ -488,17 +538,17 @@ class _NoDevicesFound extends StatelessWidget {
           Text(
             tr(
               '• İki cihaz da AYNI Wi-Fi ağında olmalı.\n'
-              "• Televizyonun kendi YouTube'una gönderebilmek için televizyon "
-              'açık olmalı (uyku modunda cevap vermez).\n'
-              '• Bazı modemler 2.4 GHz ve 5 GHz ağlarındaki cihazların '
-              'birbirini görmesini engeller; ikisini de aynı banda alıp '
-              'tekrar deneyin.',
+                  "• Televizyonun kendi YouTube'una gönderebilmek için televizyon "
+                  'açık olmalı (uyku modunda cevap vermez).\n'
+                  '• Bazı modemler 2.4 GHz ve 5 GHz ağlarındaki cihazların '
+                  'birbirini görmesini engeller; ikisini de aynı banda alıp '
+                  'tekrar deneyin.',
               '• Both devices must be on the SAME Wi-Fi network.\n'
-              "• To cast to the TV's own YouTube app, the TV must be on "
-              "(it doesn't respond in sleep mode).\n"
-              '• Some routers block devices on the 2.4 GHz and 5 GHz networks '
-              'from seeing each other; put both on the same band and '
-              'try again.',
+                  "• To cast to the TV's own YouTube app, the TV must be on "
+                  "(it doesn't respond in sleep mode).\n"
+                  '• Some routers block devices on the 2.4 GHz and 5 GHz networks '
+                  'from seeing each other; put both on the same band and '
+                  'try again.',
             ),
           ),
         ],
