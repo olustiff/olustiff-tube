@@ -259,15 +259,11 @@ class _CastPickerState extends State<_CastPicker> {
 
 /// Listedeki tek bir televizyon.
 ///
-/// Televizyonun KENDİ YouTube'u varsa dokunma onu açıyor. Sebebi ölçüm: o
-/// yolda videoyu televizyonun kendi oynatıcısı çözüyor ve pürüzsüz oynuyor;
-/// bizim alıcımız aynı videoda birkaç saniyede bir duraklıyor. Eskiden bizim
-/// yolumuz "tam kumanda" diye önce geliyordu — o gerekçe artık geçersiz,
-/// çünkü sarma ve konum çubuğu bu yolda da var (yerel Cast kanalı).
-///
-/// İki yol da varsa diğeri gizlenmiyor, ikincil bir düğme olarak duruyor:
-/// televizyondaki oLusTifF'in kendi kuyruğu ve arayüzü var, isteyen onu
-/// seçebilmeli.
+/// Televizyonda İKİ yol da varsa (oLusTifF alıcısı ve kendi YouTube'u)
+/// dokununca hangisiyle açılacağı SORULUYOR. Eskiden satıra dokunmak
+/// sessizce YouTube'u açıyor, oLusTifF yalnızca satırın sağındaki küçük bir
+/// düğmeydi; kullanıcı bunun ne olduğunu anlamıyordu (geri bildirim, 10 Ara
+/// 2026). Tek yol varsa sormadan o açılıyor.
 class _TargetTile extends StatelessWidget {
   const _TargetTile({
     required this.target,
@@ -286,9 +282,14 @@ class _TargetTile extends StatelessWidget {
     final youtube = target.youtube;
     final ours = target.ours;
 
-    final subtitle = youtube != null
-        ? tr("${target.host} · Televizyonun kendi YouTube'u", "${target.host} · TV's own YouTube app")
-        : tr('${target.host} · oLusTifF alıcısı', '${target.host} · oLusTifF receiver');
+    final subtitle = target.hasBoth
+        ? tr('${target.host} · oLusTifF ya da YouTube ile',
+            '${target.host} · With oLusTifF or YouTube')
+        : youtube != null
+            ? tr("${target.host} · Televizyonun kendi YouTube'u",
+                "${target.host} · TV's own YouTube app")
+            : tr('${target.host} · oLusTifF alıcısı',
+                '${target.host} · oLusTifF receiver');
 
     return ListTile(
       leading: Icon(
@@ -297,19 +298,53 @@ class _TargetTile extends StatelessWidget {
       title: Text(target.name),
       subtitle: Text(subtitle),
       enabled: enabled,
-      trailing: target.hasBoth
-          ? TextButton(
-              onPressed: enabled ? () => onSendToApp(ours!) : null,
-              child: Text(tr('oLusTifF ile', 'With oLusTifF')),
-            )
-          : null,
+      trailing: target.hasBoth ? const Icon(Icons.chevron_right) : null,
       onTap: !enabled
           ? null
-          : () => youtube != null
-              ? onSendToYouTube(youtube)
-              : onSendToApp(ours!),
+          : () async {
+              if (!target.hasBoth) {
+                youtube != null ? onSendToYouTube(youtube) : onSendToApp(ours!);
+                return;
+              }
+              final choice = await _askPath(context, target.name);
+              if (choice == _Path.app) onSendToApp(ours!);
+              if (choice == _Path.youtube) onSendToYouTube(youtube!);
+            },
     );
   }
+}
+
+enum _Path { app, youtube }
+
+/// "oLusTifF ile mi, YouTube ile mi?" — üstte oLusTifF, altta YouTube.
+Future<_Path?> _askPath(BuildContext context, String tvName) {
+  return showDialog<_Path>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(tvName),
+      children: [
+        ListTile(
+          leading: const Icon(Icons.tv),
+          title: Text(tr('oLusTifF ile', 'With oLusTifF')),
+          subtitle: Text(tr(
+            'Televizyondaki oLusTifF uygulamasında açılır. Reklam yok.',
+            'Opens in the oLusTifF app on the TV. No ads.',
+          )),
+          onTap: () => Navigator.of(context).pop(_Path.app),
+        ),
+        ListTile(
+          leading: const Icon(Icons.smart_display_outlined),
+          title: Text(tr('YouTube ile', 'With YouTube')),
+          subtitle: Text(tr(
+            "Televizyonun kendi YouTube uygulamasında açılır. YouTube'un "
+                'reklamları çıkabilir.',
+            "Opens in the TV's own YouTube app. YouTube's ads may show.",
+          )),
+          onTap: () => Navigator.of(context).pop(_Path.youtube),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Listenin başlığı.

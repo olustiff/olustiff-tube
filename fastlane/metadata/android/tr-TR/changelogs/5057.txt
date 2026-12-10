@@ -1,3 +1,4 @@
+- TV seçilince, televizyonda oLusTifF de kuruluysa "oLusTifF ile mi, YouTube ile mi?" diye soruluyor.
 - Televizyonun YouTube'una yansıtırken video bitince sıradaki kendiliğinden TV'de başlıyor (otomatik oynatma açıksa; telefonun ekranı kapalıyken de).
 - Televizyonun kendi YouTube'una yansıtma düzeltildi: TV'de YouTube'dan çıkıldıktan sonra seçilen video artık TV'de açılıyor (eskiden hata vermeden hiçbir şey olmuyordu).
 - TV'de YouTube kapanınca telefon bunu hemen anlıyor ve yansıtmayı bitiriyor.
