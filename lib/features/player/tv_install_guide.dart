@@ -55,10 +55,48 @@ Future<void> showTvInstallGuide(BuildContext context, String tvName) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // EN ÜSTTE: oLusTifF kurulu ama hiç açılmamışsa telefon onu
+              // bulamıyor ve bu pencere yine açılıyor. Bu kullanıcı ilk
+              // satırı okuyup gerisini atlıyor; çözümü aşağıda olsaydı
+              // görmeden boşuna yeniden kurmaya kalkardı (geri bildirim,
+              // 10 Ara 2026).
+              Container(
+                key: const Key('tv-install-already'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, color: scheme.onPrimaryContainer),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr(
+                          "oLusTifF bu TV'de zaten kurulu mu? Kurmana gerek yok: TV'de "
+                              "oLusTifF'i bir kez aç, sonra telefonda bu "
+                              'listenin sağ üstündeki ⟳ (yeniden ara) '
+                              'simgesine bas.',
+                          'Is oLusTifF already installed on this TV? No need '
+                              'to install: open oLusTifF on the TV once, then '
+                              'tap the ⟳ (search again) icon at the top right '
+                              'of this list on the phone.',
+                        ),
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               Text(
                 tr(
-                  '$tvName · TV kumandasıyla:',
-                  '$tvName · With the TV remote:',
+                  'Kurulu değilse — $tvName · TV kumandasıyla:',
+                  'Not installed? $tvName · with the TV remote:',
                 ),
                 style: text.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -69,14 +107,16 @@ Future<void> showTvInstallGuide(BuildContext context, String tvName) {
                 '1',
                 Text(
                   tr(
-                    // Tam ad şart: mağazada "Downloader" adlı başka
-                    // (reklam dolu ya da sahte) uygulamalar da var.
-                    "TV'de Play Store'u aç, \"Downloader by AFTVnews\" "
-                        'uygulamasını ara ve kur (turuncu simgeli, '
-                        'yapımcısı AFTVnews).',
-                    'Open the Play Store on the TV, search for "Downloader by '
-                        'AFTVnews" and install it (orange icon, made by '
-                        'AFTVnews).',
+                    // Aranacak kelime KISA ("Downloader"): uzun adı kumandayla
+                    // yazdırmak gereksiz. Doğrusunu seçtirmek için yapımcı ve
+                    // simge söyleniyor — mağazada aynı adlı başka
+                    // uygulamalar da var.
+                    "TV'de Play Store'u aç, \"Downloader\" diye ara. "
+                        'Çıkanlardan turuncu simgeli, yapımcısı AFTVnews '
+                        'olanı kur.',
+                    'Open the Play Store on the TV and search for '
+                        '"Downloader". Install the one with the orange icon '
+                        'made by AFTVnews.',
                   ),
                 ),
               ),
