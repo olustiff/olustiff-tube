@@ -1,5 +1,6 @@
 package com.olustiff.app.player
 
+import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -31,15 +32,39 @@ import androidx.media3.datasource.TransferListener
 @UnstableApi
 class ChunkedDataSource(
     private val upstream: DataSource,
-    private val chunkSize: Long = DEFAULT_CHUNK_SIZE
+    private val chunkSize: Long = DEFAULT_CHUNK_SIZE,
+    private val refresher: UrlRefresher? = null
 ) : DataSource {
 
     class Factory(
         private val upstream: DataSource.Factory,
-        private val chunkSize: Long = DEFAULT_CHUNK_SIZE
+        private val chunkSize: Long = DEFAULT_CHUNK_SIZE,
+        private val refresher: UrlRefresher? = null
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            ChunkedDataSource(upstream.createDataSource(), chunkSize)
+            ChunkedDataSource(upstream.createDataSource(), chunkSize, refresher)
+    }
+
+    /**
+     * Reddedilen (403) akış adresinin yerine tazesini veren kaynak.
+     *
+     * Aralık 2026'da YouTube neredeyse her şarkıda adresi yaklaşık 1 dk sonra
+     * reddetmeye başladı (adres yeni, süresi dolmamış, ağ aynı). Oynatıcı
+     * tampondaki ~60 sn'yi çalıp ancak sonra hata veriyordu; adres o zaman
+     * tazelendiği için şarkının ortasında 1,5–2 sn kesilme oluyordu. Burada
+     * tazelenince tampon daha doluyken yeni adresle devam ediliyor ve
+     * oynatıcı hiçbir şey fark etmiyor.
+     */
+    interface UrlRefresher {
+        /** Daha önce tazelenmiş bir adresin şimdiki karşılığı (yoksa kendisi). */
+        fun current(uri: Uri): Uri
+
+        /**
+         * [rejected] reddedildi ([position] baytında): aynı akışın taze
+         * adresi; verilemiyorsa null (hata oynatıcıya iletilir). Yükleyici
+         * iş parçacığında, ağ beklenerek çağrılır.
+         */
+        fun refresh(rejected: Uri, position: Long): Uri?
     }
 
     /** Parçalamadan olduğu gibi geçiriliyor mu (YouTube dışı ya da zaten kısa istek). */
@@ -60,8 +85,14 @@ class ChunkedDataSource(
     }
 
     override fun open(dataSpec: DataSpec): Long {
+        // Bu akış daha önce tazelendiyse (ör. ileri sarınca yeniden açılış)
+        // reddedilmiş eski adres değil tazesi kullanılır.
+        val dataSpec = refresher?.current(dataSpec.uri)
+            ?.takeIf { it != dataSpec.uri }
+            ?.let { dataSpec.withUri(it) }
+            ?: dataSpec
         passthrough = !shouldChunk(dataSpec, chunkSize)
-        if (passthrough) return upstream.open(dataSpec)
+        if (passthrough) return openPassthrough(dataSpec)
 
         spec = dataSpec
         position = dataSpec.position
@@ -82,7 +113,36 @@ class ChunkedDataSource(
         return if (end == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong() else end - dataSpec.position
     }
 
+    /**
+     * Bölünmeyen kısa istek: video modunda "otomatik" kalitenin DASH
+     * parçaları. Onlara da 403 gelirse aynı sessiz tazeleme uygulanıyor.
+     */
+    private fun openPassthrough(dataSpec: DataSpec): Long = try {
+        upstream.open(dataSpec)
+    } catch (e: HttpDataSource.InvalidResponseCodeException) {
+        if (e.responseCode != 403 || refresher == null) throw e
+        // Canlı yayın (HLS) parçaları ve küçük resimler bu yolla tazelenmez.
+        if (dataSpec.uri.host?.endsWith(".googlevideo.com") != true) throw e
+        if (dataSpec.uri.getQueryParameter("source") == "yt_live_broadcast") throw e
+        val fresh = refresher.refresh(dataSpec.uri, dataSpec.position) ?: throw e
+        upstream.close()
+        upstream.open(dataSpec.withUri(fresh))
+    }
+
     private fun openChunk() {
+        try {
+            openChunkOnce()
+        } catch (e: HttpDataSource.InvalidResponseCodeException) {
+            val base = spec
+            if (e.responseCode != 403 || base == null || refresher == null) throw e
+            val fresh = refresher.refresh(base.uri, position) ?: throw e
+            upstream.close()
+            spec = base.withUri(fresh)
+            openChunkOnce()
+        }
+    }
+
+    private fun openChunkOnce() {
         val base = spec ?: return
         val length = if (end == C.LENGTH_UNSET.toLong()) chunkSize else minOf(chunkSize, end - position)
         val chunk = base.buildUpon()

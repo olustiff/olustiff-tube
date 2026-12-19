@@ -234,7 +234,26 @@ object PlayerHolder {
                         error.cause
                     )
                     if (!recovery.isRefreshable(error.errorCode)) return
-                    requestRefresh(appContext, "Oynatıcı hatası ${error.errorCodeName}")
+                    if (requestRefresh(appContext, "Oynatıcı hatası ${error.errorCodeName}")) return
+                    // Tazeleme hakkı kullanılmış ve tazelenen adres de çalmadı.
+                    // Önceden burada hiçbir şey yapılmıyordu: oynatıcı hata
+                    // durumunda kalıyor, kullanıcı "dondu" görüyordu (19 Ara
+                    // günlüğü: tazelenen adres de anında 403). Sıradakine geç.
+                    if (advancing) return
+                    Tanilama.olay(
+                        TAG,
+                        "Tazelenen adres de çalmadı, sıradakine geçiliyor (${PlaybackQueue.current()?.videoId})"
+                    )
+                    advancing = true
+                    scope.launch {
+                        try {
+                            playNext(appContext, manual = false)
+                        } catch (e: Exception) {
+                            Tanilama.olay(TAG, "Sıradakine geçilemedi", e)
+                        } finally {
+                            advancing = false
+                        }
+                    }
                 }
 
                 // Uzun duraklatmadan sonra sürdürülen parçanın adresi çoktan
@@ -712,6 +731,9 @@ object PlayerHolder {
     }
 
     private const val STALL_CHECK_MS = 2_000L
+
+    /** Bir parçada oynatıcıya hissettirmeden yapılan en çok adres tazeleme. */
+    private const val MAX_SILENT_REFRESHES = 3
     private const val STALL_LIMIT_MS = 12_000L
 
     /**
@@ -816,8 +838,90 @@ object PlayerHolder {
         // [ChunkedDataSource]); Range başlığı eklemesi parçalanmayan
         // istekler için kalıyor.
         return dataSourceFactory ?: ChunkedDataSource.Factory(
-            ResolvingDataSource.Factory(http) { spec -> withRangeHeader(spec) }
+            ResolvingDataSource.Factory(http) { spec -> withRangeHeader(spec) },
+            refresher = urlRefresher
         ).also { dataSourceFactory = it }
+    }
+
+    /**
+     * Parça ortasında reddedilen (403) adresi, oynatıcıyı durdurmadan
+     * tazeler (bkz. [ChunkedDataSource.UrlRefresher]).
+     *
+     * Aynı akışın (aynı `itag`) taze adresi yeniden çözümlenerek bulunuyor.
+     * Parça başına [MAX_SILENT_REFRESHES] kez; ondan sonra hata oynatıcıya
+     * gidiyor ve eski yol (oynatıcı hatası → tazeleme → sıradaki) işliyor.
+     */
+    private val urlRefresher = object : ChunkedDataSource.UrlRefresher {
+        /** Reddedilen adres → tazesi. Yeni parça açılınca ([reset]) boşalır. */
+        private val replaced = java.util.concurrent.ConcurrentHashMap<String, String>()
+        @Volatile private var attempts = 0
+        @Volatile private var lastFetchAt = 0L
+
+        /**
+         * Yeni parça açıldı. Ana iş parçacığından çağrılıyor: [refresh]'in
+         * kilidini (ağ isteği sürerken ~1,5 sn) BEKLEMEMELİ. Süren eski bir
+         * tazelemenin sonucu [playGeneration] kontrolüyle zaten atılıyor.
+         */
+        fun reset() {
+            replaced.clear()
+            attempts = 0
+            lastFetchAt = 0L
+        }
+
+        override fun current(uri: Uri): Uri {
+            var url = uri.toString()
+            // Zincir (A→B, B→C) kısa; sonsuz döngüye karşı sınırlı izleniyor.
+            repeat(MAX_SILENT_REFRESHES + 1) { url = replaced[url] ?: return Uri.parse(url) }
+            return Uri.parse(url)
+        }
+
+        override fun refresh(rejected: Uri, position: Long): Uri? = synchronized(this) {
+            val videoId = PlaybackQueue.current()?.videoId ?: return null
+            val itag = rejected.getQueryParameter("itag")?.toIntOrNull() ?: return null
+            val generation = playGeneration
+            // Bu arada başka bir yükleyici (ör. video modunda ses ve görüntü
+            // aynı anda) zaten tazelediyse onu kullan.
+            replaced[rejected.toString()]?.let { return Uri.parse(it) }
+            if (attempts >= MAX_SILENT_REFRESHES) {
+                Tanilama.olay(TAG, "Parça yine reddedildi (403), sessiz tazeleme hakkı bitti ($videoId)")
+                return null
+            }
+            attempts++
+            Tanilama.olay(
+                TAG,
+                "Parça reddedildi (403, ${position / ChunkedDataSource.DEFAULT_CHUNK_SIZE}. MB, " +
+                    "itag $itag), adres sessizce tazeleniyor ($videoId)"
+            )
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            val fresh = try {
+                // Az önce (diğer yükleyici için) çözümlendiyse yeniden sorma.
+                if (startedAt - lastFetchAt > 30_000) ExtractionService.forget(videoId)
+                val info = ExtractionService.streamInfo(videoId)
+                lastFetchAt = android.os.SystemClock.elapsedRealtime()
+                (info.audioStreams + info.videoOnlyStreams + info.videoStreams)
+                    .firstOrNull {
+                        val streamItag = (it as? org.schabi.newpipe.extractor.stream.AudioStream)?.itag
+                            ?: (it as? org.schabi.newpipe.extractor.stream.VideoStream)?.itag
+                        streamItag == itag && it.isUrl && it.content.isNotEmpty()
+                    }
+                    ?.content
+            } catch (e: Exception) {
+                Tanilama.olay(TAG, "Sessiz tazeleme başarısız ($videoId)", e)
+                return null
+            }
+            // Beklerken başka parçaya geçildiyse eski parçaya adres verme.
+            if (generation != playGeneration) return null
+            if (fresh == null) {
+                Tanilama.olay(TAG, "Sessiz tazelemede aynı akış bulunamadı (itag $itag, $videoId)")
+                return null
+            }
+            replaced[rejected.toString()] = fresh
+            Tanilama.olay(
+                TAG,
+                "Adres sessizce tazelendi (${android.os.SystemClock.elapsedRealtime() - startedAt} ms, $videoId)"
+            )
+            Uri.parse(fresh)
+        }
     }
 
     /**
@@ -828,6 +932,7 @@ object PlayerHolder {
     fun play(context: Context, request: PlayRequest, audioOnly: Boolean) {
         val player = getPlayer(context)
         playGeneration++
+        urlRefresher.reset()
         logStreamOrigin(request)
         currentRequest = request
         requestAt = android.os.SystemClock.elapsedRealtime()
