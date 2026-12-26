@@ -117,28 +117,39 @@ class ChunkedDataSource(
      * Bölünmeyen kısa istek: video modunda "otomatik" kalitenin DASH
      * parçaları. Onlara da 403 gelirse aynı sessiz tazeleme uygulanıyor.
      */
-    private fun openPassthrough(dataSpec: DataSpec): Long = try {
-        upstream.open(dataSpec)
-    } catch (e: HttpDataSource.InvalidResponseCodeException) {
-        if (e.responseCode != 403 || refresher == null) throw e
-        // Canlı yayın (HLS) parçaları ve küçük resimler bu yolla tazelenmez.
-        if (dataSpec.uri.host?.endsWith(".googlevideo.com") != true) throw e
-        if (dataSpec.uri.getQueryParameter("source") == "yt_live_broadcast") throw e
-        val fresh = refresher.refresh(dataSpec.uri, dataSpec.position) ?: throw e
-        upstream.close()
-        upstream.open(dataSpec.withUri(fresh))
+    private fun openPassthrough(dataSpec: DataSpec): Long {
+        var current = dataSpec
+        // Tazelenen adres de reddedilebiliyor (23 Ara günlüğü): hak
+        // bitene kadar ([UrlRefresher.refresh] null dönene kadar) yeniden.
+        while (true) {
+            try {
+                return upstream.open(current)
+            } catch (e: HttpDataSource.InvalidResponseCodeException) {
+                if (e.responseCode != 403 || refresher == null) throw e
+                // Canlı yayın (HLS) parçaları ve küçük resimler bu yolla tazelenmez.
+                if (current.uri.host?.endsWith(".googlevideo.com") != true) throw e
+                if (current.uri.getQueryParameter("source") == "yt_live_broadcast") throw e
+                val fresh = refresher.refresh(current.uri, current.position) ?: throw e
+                upstream.close()
+                current = current.withUri(fresh)
+            }
+        }
     }
 
     private fun openChunk() {
-        try {
-            openChunkOnce()
-        } catch (e: HttpDataSource.InvalidResponseCodeException) {
-            val base = spec
-            if (e.responseCode != 403 || base == null || refresher == null) throw e
-            val fresh = refresher.refresh(base.uri, position) ?: throw e
-            upstream.close()
-            spec = base.withUri(fresh)
-            openChunkOnce()
+        // Tazelenen adres de reddedilebiliyor (23 Ara günlüğü): hak bitene
+        // kadar ([UrlRefresher.refresh] null dönene kadar) yeniden tazele.
+        while (true) {
+            try {
+                openChunkOnce()
+                return
+            } catch (e: HttpDataSource.InvalidResponseCodeException) {
+                val base = spec
+                if (e.responseCode != 403 || base == null || refresher == null) throw e
+                val fresh = refresher.refresh(base.uri, position) ?: throw e
+                upstream.close()
+                spec = base.withUri(fresh)
+            }
         }
     }
 
