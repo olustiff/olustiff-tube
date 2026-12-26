@@ -22,7 +22,8 @@ class SettingsStore extends ChangeNotifier {
   // Native (EqualizerEffect.load) da bu anahtarları okuyor; değiştirme.
   static const _kEqEnabled = 'eq_enabled';
   static const _kEqBands = 'eq_bands';
-  static const _kEqBass = 'eq_bass';
+  static const _kEqBass = 'eq_bass_mb';
+  static const _kEqTreble = 'eq_treble_mb';
   static const _kEqPreset = 'eq_preset';
 
   /// Seçilebilir kalite tavanları. `null` = "Otomatik": çözünürlüğü ağ hızına
@@ -97,6 +98,7 @@ class SettingsStore extends ChangeNotifier {
   bool _eqEnabled = false;
   List<int> _eqBands = const [];
   int _eqBass = 0;
+  int _eqTreble = 0;
   String _eqPreset = 'flat';
 
   /// Ekolayzer açık mı.
@@ -105,8 +107,11 @@ class SettingsStore extends ChangeNotifier {
   /// Bant seviyeleri (milibel), cihazın bant sırasıyla.
   List<int> get eqBands => _eqBands;
 
-  /// Bas güçlendirme, 0–1000.
+  /// Bas (milibel): 0 = normal, eksi kısar, artı yükseltir.
   int get eqBass => _eqBass;
+
+  /// Tiz (milibel): 0 = normal.
+  int get eqTreble => _eqTreble;
 
   /// Seçili hazır ayar (bkz. EqualizerPresets); elle değiştirilince 'custom'.
   String get eqPreset => _eqPreset;
@@ -143,6 +148,7 @@ class SettingsStore extends ChangeNotifier {
         .map((s) => int.tryParse(s) ?? 0)
         .toList();
     _eqBass = prefs.getInt(_kEqBass) ?? 0;
+    _eqTreble = prefs.getInt(_kEqTreble) ?? 0;
     _eqPreset = prefs.getString(_kEqPreset) ?? 'flat';
     await _syncLoudnessToNative();
     notifyListeners();
@@ -196,18 +202,21 @@ class SettingsStore extends ChangeNotifier {
     bool? enabled,
     List<int>? bands,
     int? bass,
+    int? treble,
     String? preset,
     bool persist = true,
   }) async {
     if (enabled != null) _eqEnabled = enabled;
     if (bands != null) _eqBands = List.unmodifiable(bands);
     if (bass != null) _eqBass = bass;
+    if (treble != null) _eqTreble = treble;
     if (preset != null) _eqPreset = preset;
     try {
       await PlaybackClient.shared.setEqualizer(
         enabled: _eqEnabled,
         bands: _eqBands,
         bass: _eqBass,
+        treble: _eqTreble,
       );
     } on MissingPluginException {
       // Yoksay.
@@ -218,6 +227,7 @@ class SettingsStore extends ChangeNotifier {
       await _prefs?.setBool(_kEqEnabled, _eqEnabled);
       await _prefs?.setString(_kEqBands, _eqBands.join(','));
       await _prefs?.setInt(_kEqBass, _eqBass);
+      await _prefs?.setInt(_kEqTreble, _eqTreble);
       await _prefs?.setString(_kEqPreset, _eqPreset);
     }
     notifyListeners();

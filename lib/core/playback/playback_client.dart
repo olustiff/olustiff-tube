@@ -201,16 +201,19 @@ class PlaybackClient {
       _method.invokeMethod<void>('setLoudnessBoost', {'millibels': millibels});
 
   /// Ekolayzer ayarını çalan sese uygular.
-  /// [bands] cihazın bant sırasıyla milibel; [bass] 0–1000.
+  /// [bands] cihazın bant sırasıyla; [bass] ve [treble] ton ayarı. Hepsi
+  /// milibel (100 mB = 1 dB), 0 = normal.
   Future<void> setEqualizer({
     required bool enabled,
     required List<int> bands,
     required int bass,
+    required int treble,
   }) =>
       _method.invokeMethod<void>('setEqualizer', {
         'enabled': enabled,
         'bands': bands,
         'bass': bass,
+        'treble': treble,
       });
 
   /// Cihazın ekolayzer bilgisi (bant frekansları, seviye aralığı).

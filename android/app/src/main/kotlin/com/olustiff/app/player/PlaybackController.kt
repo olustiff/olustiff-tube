@@ -290,7 +290,8 @@ class PlaybackController(
                     EqualizerEffect.Settings(
                         enabled = call.argument<Boolean>("enabled") ?: false,
                         bandLevels = call.argument<List<Int>>("bands") ?: emptyList(),
-                        bassStrength = call.argument<Int>("bass") ?: 0
+                        bassMb = call.argument<Int>("bass") ?: 0,
+                        trebleMb = call.argument<Int>("treble") ?: 0
                     )
                 )
                 result.success(null)

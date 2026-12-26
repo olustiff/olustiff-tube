@@ -74,7 +74,7 @@ class EqualizerPresets {
   }
 }
 
-/// Ekolayzer ekranı: hazır ayarlar, bant sürgüleri ve bas güçlendirme.
+/// Ekolayzer ekranı: hazır ayar listesi, bant sürgüleri, bas ve tiz.
 ///
 /// Değişiklik çalan sese ANINDA uygulanıyor; sürgü bırakılınca kaydediliyor.
 class EqualizerScreen extends StatefulWidget {
@@ -99,7 +99,6 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         centerHz: [
           for (final f in raw['centerFrequencies'] as List) (f as num).toInt(),
         ],
-        bassSupported: raw['bassSupported'] == true,
       );
       // Kayıtlı bant sayısı cihazınkinden farklıysa (ilk açılış ya da yedekten
       // dönüş) seçili hazır ayardan yeniden hesapla.
@@ -190,25 +189,50 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               ?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final id in EqualizerPresets.ids)
-              ChoiceChip(
-                label: Text(EqualizerPresets.label(id)),
-                selected: enabled && _settings.eqPreset == id,
-                onSelected: (_) => _applyPreset(id, info),
+        // Hazır ayarlar açılır listede: dokununca açılıyor, seçilince
+        // kapanıyor. (Önce düğme yığınıydı; kullanıcı liste istedi.)
+        Container(
+          padding: const EdgeInsets.only(left: 16, right: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.tune),
+              const SizedBox(width: 12),
+              Text(tr('Hazır ayar', 'Preset'),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              DropdownButton<String>(
+                value: _settings.eqPreset,
+                underline: const SizedBox.shrink(),
+                borderRadius: BorderRadius.circular(16),
+                onChanged: (id) {
+                  if (id == null) return;
+                  if (id == EqualizerPresets.custom) {
+                    _settings.setEqualizer(enabled: true);
+                  } else {
+                    _applyPreset(id, info);
+                  }
+                },
+                items: [
+                  for (final id in [
+                    ...EqualizerPresets.ids,
+                    // "Özel" yalnızca sürgü elle oynatıldıysa var.
+                    if (_settings.eqPreset == EqualizerPresets.custom)
+                      EqualizerPresets.custom,
+                  ])
+                    DropdownMenuItem(
+                      value: id,
+                      child: Text(EqualizerPresets.label(id)),
+                    ),
+                ],
               ),
-            if (_settings.eqPreset == EqualizerPresets.custom)
-              ChoiceChip(
-                label: Text(EqualizerPresets.label(EqualizerPresets.custom)),
-                selected: enabled,
-                onSelected: (_) => _settings.setEqualizer(enabled: true),
-              ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: enabled ? 1 : 0.45,
@@ -223,32 +247,22 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 : _verticalBands(context, info),
           ),
         ),
-        if (info.bassSupported) ...[
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              const Icon(Icons.speaker_outlined),
-              const SizedBox(width: 12),
-              Text(tr('Bas güçlendirme', 'Bass boost'),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
-              Text(
-                _settings.eqBass == 0
-                    ? tr('Kapalı', 'Off')
-                    : '%${(_settings.eqBass / 10).round()}',
-              ),
-            ],
-          ),
-          Slider(
-            value: _settings.eqBass.toDouble(),
-            max: 1000,
-            divisions: 20,
-            onChanged: (v) => _settings.setEqualizer(
-                enabled: true, bass: v.round(), persist: false),
-            onChangeEnd: (v) =>
-                _settings.setEqualizer(enabled: true, bass: v.round()),
-          ),
-        ],
+        const SizedBox(height: 24),
+        _ToneSlider(
+          icon: Icons.speaker_outlined,
+          label: tr('Bas', 'Bass'),
+          value: _settings.eqBass,
+          onChanged: (mb, persist) =>
+              _settings.setEqualizer(enabled: true, bass: mb, persist: persist),
+        ),
+        const SizedBox(height: 8),
+        _ToneSlider(
+          icon: Icons.graphic_eq,
+          label: tr('Tiz', 'Treble'),
+          value: _settings.eqTreble,
+          onChanged: (mb, persist) =>
+              _settings.setEqualizer(enabled: true, treble: mb, persist: persist),
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
@@ -257,7 +271,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
             label: Text(tr('Sıfırla', 'Reset')),
             onPressed: () {
               _applyPreset('flat', info);
-              _settings.setEqualizer(bass: 0);
+              _settings.setEqualizer(bass: 0, treble: 0);
             },
           ),
         ),
@@ -370,20 +384,97 @@ class _EqInfo {
   final int minLevel;
   final int maxLevel;
   final List<int> centerHz;
-  final bool bassSupported;
 
   const _EqInfo({
     required this.supported,
     required this.minLevel,
     required this.maxLevel,
     required this.centerHz,
-    required this.bassSupported,
   });
 
   const _EqInfo.unsupported()
       : supported = false,
         minLevel = 0,
         maxLevel = 0,
-        centerHz = const [],
-        bassSupported = false;
+        centerHz = const [];
+}
+
+/// Ortası "Normal" olan iki yönlü ton sürgüsü (bas, tiz): sola kısar, sağa
+/// yükseltir. ±10 dB, 1 dB adım.
+class _ToneSlider extends StatelessWidget {
+  const _ToneSlider({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+
+  /// Milibel; 0 = normal.
+  final int value;
+
+  /// [persist] false: sürükleniyor (yalnızca sese uygula); true: bırakıldı.
+  final void Function(int millibels, bool persist) onChanged;
+
+  static const _range = 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = Theme.of(context)
+        .textTheme
+        .labelSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final db = (value / 100).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon),
+            const SizedBox(width: 12),
+            Text(label, style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            Text(db == 0 ? tr('Normal', 'Normal') : '${db > 0 ? '+' : ''}$db dB'),
+          ],
+        ),
+        // Soldan dolgu yok: ortası "normal" olan sürgüde dolu iz "yarısı
+        // açık" gibi okunuyordu. İz tek renk, konumu düğme gösteriyor.
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: scheme.surfaceContainerHighest,
+            inactiveTrackColor: scheme.surfaceContainerHighest,
+            activeTickMarkColor: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            inactiveTickMarkColor: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+          ),
+          child: Slider(
+            value: value.clamp(-_range, _range).toDouble(),
+            min: -_range.toDouble(),
+            max: _range.toDouble(),
+            divisions: 20,
+            onChanged: (v) => onChanged(v.round(), false),
+            onChangeEnd: (v) => onChanged(v.round(), true),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            children: [
+              Expanded(child: Text(tr('Kıs', 'Cut'), style: muted)),
+              Expanded(
+                child: Text(tr('Normal', 'Normal'),
+                    style: muted, textAlign: TextAlign.center),
+              ),
+              Expanded(
+                child: Text(tr('Yükselt', 'Boost'),
+                    style: muted, textAlign: TextAlign.end),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
