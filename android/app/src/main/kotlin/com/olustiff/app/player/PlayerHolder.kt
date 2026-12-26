@@ -67,6 +67,7 @@ object PlayerHolder {
 
     /** Sesi YouTube seviyesine yaklaştıran kazanç. */
     private val loudness = LoudnessBoost()
+    private val equalizer = EqualizerEffect()
 
     /** Kullanıcının seçtiği mod. Uygulamanın hiçbir yerinde otomatik değişmez. */
     @Volatile
@@ -194,6 +195,10 @@ object PlayerHolder {
             stallWatch.start(appContext)
             SponsorSkipper.start(appContext) { exoPlayer }
             loudness.attach(player.audioSessionId)
+            // Kayıtlı ekolayzer: çalmayı Flutter açılmadan (Bluetooth,
+            // Android Auto) başlatan yollarda da uygulanmalı.
+            equalizer.update(EqualizerEffect.load(appContext))
+            equalizer.attach(player.audioSessionId)
             // Otomatik geçiş NATIVE tarafta dinleniyor: ekran kapalıyken de
             // parça bitince sıradakine geçilmeli. Bu dinleyici Dart'ta olsaydı
             // Flutter motoru askıya alındığında hiç tetiklenmezdi.
@@ -202,6 +207,7 @@ object PlayerHolder {
                 // efekt eski oturuma bağlı kalıyor ve ses tekrar kısılıyordu.
                 override fun onAudioSessionIdChanged(audioSessionId: Int) {
                     loudness.attach(audioSessionId)
+                    equalizer.attach(audioSessionId)
                 }
 
                 override fun onRenderedFirstFrame() {
@@ -818,6 +824,14 @@ object PlayerHolder {
         loudness.setGain(millibels)
     }
 
+    /** Ekolayzer ayarını çalan sese hemen uygular. */
+    fun setEqualizer(settings: EqualizerEffect.Settings) {
+        equalizer.update(settings)
+    }
+
+    /** Cihazın ekolayzer bantları ve aralığı (arayüz için). */
+    fun equalizerInfo(context: Context): Map<String, Any?> = equalizer.info(context)
+
     @Synchronized
     private fun getDataSourceFactory(): DataSource.Factory {
         // Zaman aşımları kısa: YouTube sunucusu bazen bağlantıyı açık tutup
@@ -894,8 +908,11 @@ object PlayerHolder {
             )
             val startedAt = android.os.SystemClock.elapsedRealtime()
             val fresh = try {
-                // Az önce (diğer yükleyici için) çözümlendiyse yeniden sorma.
-                if (startedAt - lastFetchAt > 30_000) ExtractionService.forget(videoId)
+                // Az önce (diğer yükleyici için) çözümlendiyse yeniden sorma;
+                // ama reddedilen adres ZATEN bizim verdiğimiz tazeyse önbellek
+                // aynı ölü adresi döndürürdü: o zaman mutlaka yeniden çözümle.
+                val rejectedFresh = replaced.containsValue(rejected.toString())
+                if (rejectedFresh || startedAt - lastFetchAt > 30_000) ExtractionService.forget(videoId)
                 val info = ExtractionService.streamInfo(videoId)
                 lastFetchAt = android.os.SystemClock.elapsedRealtime()
                 (info.audioStreams + info.videoOnlyStreams + info.videoStreams)
@@ -1216,6 +1233,7 @@ object PlayerHolder {
         audioFocus?.release()
         audioFocus = null
         loudness.release()
+        equalizer.release()
         exoPlayer?.release()
         exoPlayer = null
         currentRequest = null

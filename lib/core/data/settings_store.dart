@@ -19,6 +19,11 @@ class SettingsStore extends ChangeNotifier {
   static const _kBluetoothAutoPlay = 'bluetooth_autoplay';
   static const _kLoudnessBoost = 'loudness_boost';
   static const _kSponsorBlock = 'sponsor_block';
+  // Native (EqualizerEffect.load) da bu anahtarları okuyor; değiştirme.
+  static const _kEqEnabled = 'eq_enabled';
+  static const _kEqBands = 'eq_bands';
+  static const _kEqBass = 'eq_bass';
+  static const _kEqPreset = 'eq_preset';
 
   /// Seçilebilir kalite tavanları. `null` = "Otomatik": çözünürlüğü ağ hızına
   /// göre oynatıcı seçer.
@@ -89,6 +94,23 @@ class SettingsStore extends ChangeNotifier {
   /// Ses yükseltme kazancı (milibel). 0 = kapalı.
   int get loudnessBoost => _loudnessBoost;
 
+  bool _eqEnabled = false;
+  List<int> _eqBands = const [];
+  int _eqBass = 0;
+  String _eqPreset = 'flat';
+
+  /// Ekolayzer açık mı.
+  bool get eqEnabled => _eqEnabled;
+
+  /// Bant seviyeleri (milibel), cihazın bant sırasıyla.
+  List<int> get eqBands => _eqBands;
+
+  /// Bas güçlendirme, 0–1000.
+  int get eqBass => _eqBass;
+
+  /// Seçili hazır ayar (bkz. EqualizerPresets); elle değiştirilince 'custom'.
+  String get eqPreset => _eqPreset;
+
   /// Ayar ekranında gösterilen etiket.
   String get loudnessLabel => switch (_loudnessBoost) {
         0 => tr('Kapalı', 'Off'),
@@ -114,6 +136,14 @@ class SettingsStore extends ChangeNotifier {
     _bluetoothAutoPlay = prefs.getBool(_kBluetoothAutoPlay) ?? false;
     _loudnessBoost = prefs.getInt(_kLoudnessBoost) ?? _defaultLoudness;
     _sponsorBlock = prefs.getBool(_kSponsorBlock) ?? true;
+    _eqEnabled = prefs.getBool(_kEqEnabled) ?? false;
+    _eqBands = (prefs.getString(_kEqBands) ?? '')
+        .split(',')
+        .where((s) => s.isNotEmpty)
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
+    _eqBass = prefs.getInt(_kEqBass) ?? 0;
+    _eqPreset = prefs.getString(_kEqPreset) ?? 'flat';
     await _syncLoudnessToNative();
     notifyListeners();
   }
@@ -158,6 +188,39 @@ class SettingsStore extends ChangeNotifier {
     } on PlatformException {
       // Yoksay.
     }
+  }
+
+  /// Ekolayzer ayarını değiştirir. [persist] false ise yalnızca sese uygulanır
+  /// (sürgü sürüklenirken); bırakınca true ile kaydedilir.
+  Future<void> setEqualizer({
+    bool? enabled,
+    List<int>? bands,
+    int? bass,
+    String? preset,
+    bool persist = true,
+  }) async {
+    if (enabled != null) _eqEnabled = enabled;
+    if (bands != null) _eqBands = List.unmodifiable(bands);
+    if (bass != null) _eqBass = bass;
+    if (preset != null) _eqPreset = preset;
+    try {
+      await PlaybackClient.shared.setEqualizer(
+        enabled: _eqEnabled,
+        bands: _eqBands,
+        bass: _eqBass,
+      );
+    } on MissingPluginException {
+      // Yoksay.
+    } on PlatformException {
+      // Yoksay.
+    }
+    if (persist) {
+      await _prefs?.setBool(_kEqEnabled, _eqEnabled);
+      await _prefs?.setString(_kEqBands, _eqBands.join(','));
+      await _prefs?.setInt(_kEqBass, _eqBass);
+      await _prefs?.setString(_kEqPreset, _eqPreset);
+    }
+    notifyListeners();
   }
 
   Future<void> setSpeed(double value) async {

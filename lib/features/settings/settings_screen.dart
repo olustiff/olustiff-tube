@@ -9,6 +9,7 @@ import 'android_auto_help.dart';
 import 'bluetooth_setting.dart';
 import 'cast_receiver_setting.dart';
 import 'diagnostics_tile.dart';
+import 'equalizer_screen.dart';
 import 'feedback_tile.dart';
 import 'language_tile.dart';
 import 'update_section.dart';
@@ -109,6 +110,21 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                   ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.equalizer),
+                title: Text(tr('Ekolayzer', 'Equalizer')),
+                subtitle: Text(
+                  settings.eqEnabled
+                      ? EqualizerPresets.label(settings.eqPreset)
+                      : tr('Kapalı', 'Off'),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EqualizerScreen(),
+                  ),
                 ),
               ),
               // Televizyonda sesli mod hiç kullanılmıyor (ekran zaten

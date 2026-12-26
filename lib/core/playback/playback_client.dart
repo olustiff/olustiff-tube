@@ -200,6 +200,25 @@ class PlaybackClient {
   Future<void> setLoudnessBoost(int millibels) =>
       _method.invokeMethod<void>('setLoudnessBoost', {'millibels': millibels});
 
+  /// Ekolayzer ayarını çalan sese uygular.
+  /// [bands] cihazın bant sırasıyla milibel; [bass] 0–1000.
+  Future<void> setEqualizer({
+    required bool enabled,
+    required List<int> bands,
+    required int bass,
+  }) =>
+      _method.invokeMethod<void>('setEqualizer', {
+        'enabled': enabled,
+        'bands': bands,
+        'bass': bass,
+      });
+
+  /// Cihazın ekolayzer bilgisi (bant frekansları, seviye aralığı).
+  Future<Map<String, dynamic>> equalizerInfo() async {
+    final raw = await _method.invokeMethod<Map<Object?, Object?>>('getEqualizerInfo');
+    return raw?.map((k, v) => MapEntry(k.toString(), v)) ?? const {};
+  }
+
   Future<void> setMaxHeight(int? maxHeight) =>
       _method.invokeMethod<void>('setMaxHeight', {'maxHeight': maxHeight});
 

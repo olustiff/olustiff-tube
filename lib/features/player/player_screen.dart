@@ -15,6 +15,7 @@ import '../../core/playback/ui_channel.dart';
 import '../library/download_progress_bar.dart';
 import '../search/search_screen.dart';
 import '../search/video_list.dart';
+import '../settings/equalizer_screen.dart';
 import 'cast_button.dart';
 import 'cast_panel.dart';
 import 'double_tap_seek.dart';
@@ -372,6 +373,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  /// Üst çubuk düğmeleri sıkı yerleşimde: ekolayzer düğmesi eklenince
+  /// ses/video seçicinin yazıları sığmayıp "Se", "Vic" diye kesiliyordu.
+  List<Widget> _compactActions(BuildContext context, List<Widget> actions) {
+    // Tema ile sıkılaştırma (visualDensity) AppBar düğmelerinde işe
+    // yaramadı; genişliği doğrudan sabitlemek gerekiyor.
+    return [for (final action in actions) SizedBox(width: 38, child: action)];
+  }
+
   Widget _buildScreen(BuildContext context, bool pip) {
     final details = _coordinator.details;
     final audioOnly = _coordinator.audioOnly;
@@ -384,6 +393,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           ? null
           : AppBar(
               titleSpacing: 0,
+              // Varsayılan 56; ekolayzer düğmesine yer açmak için daraltıldı.
+              leadingWidth: 48,
               // Başlık yerine ses/video seçici: hangi modda olunduğu ve
               // ötekine nasıl geçileceği tek bakışta görünüyor. Eskiden
               // burada "Dinleniyor" yazıyor, sağda tek bir kamera/kulaklık
@@ -395,7 +406,30 @@ class _PlayerScreenState extends State<PlayerScreen>
                       audioOnly: audioOnly,
                       onChanged: details == null ? null : _confirmToggleMode,
                     ),
-              actions: [
+              actions: _compactActions(context, [
+                // Ekolayzer: ses/video seçicinin hemen yanında (kullanıcı
+                // isteği). TV'ye yansıtırken ses TV'de çalıyor, buradaki
+                // ekolayzer ona uygulanmadığı için gizli.
+                if (!CastController.instance.isCasting)
+                  ListenableBuilder(
+                    listenable: SettingsStore.instance,
+                    builder: (context, _) => IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.equalizer,
+                        // Açıkken vurgulu: ses değiştirildiği görünsün.
+                        color: SettingsStore.instance.eqEnabled
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                      tooltip: tr('Ekolayzer', 'Equalizer'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EqualizerScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
                 // Televizyona gönderme yalnızca çalacak bir şey varken
                 // anlamlı; hazırlık sürerken gönderilecek video henüz belli
                 // değil.
@@ -450,7 +484,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     ),
                   ],
                 ),
-              ],
+              ]),
             ),
       body: _buildBody(details, audioOnly, pip),
     );
@@ -985,7 +1019,7 @@ class _ModeSwitch extends StatelessWidget {
       style: const ButtonStyle(
         visualDensity: VisualDensity.compact,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
       ),
     );
   }

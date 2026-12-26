@@ -285,6 +285,19 @@ class PlaybackController(
                 result.success(null)
             }
 
+            "setEqualizer" -> {
+                PlayerHolder.setEqualizer(
+                    EqualizerEffect.Settings(
+                        enabled = call.argument<Boolean>("enabled") ?: false,
+                        bandLevels = call.argument<List<Int>>("bands") ?: emptyList(),
+                        bassStrength = call.argument<Int>("bass") ?: 0
+                    )
+                )
+                result.success(null)
+            }
+
+            "getEqualizerInfo" -> result.success(PlayerHolder.equalizerInfo(context))
+
             "setMaxHeight" -> {
                 PlayerHolder.preferredMaxHeight = call.argument<Int>("maxHeight")
                 result.success(null)
