@@ -72,7 +72,7 @@ flutter {
 
 dependencies {
     // YouTube reklamsız stream çözümleme (NewPipe'ın kullandığı kütüphanenin aynısı)
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // `_nio` sürümü: URLEncoder/URLDecoder'ın Charset alan hâllerini de kapsıyor.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
