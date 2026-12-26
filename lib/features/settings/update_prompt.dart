@@ -14,21 +14,22 @@ class UpdatePrompt {
   static bool _askedThisSession = false;
 
   /// Yeni sürüm varsa pencereyi gösterir. Çağıran beklemek zorunda değildir.
-  static Future<void> maybeShow(BuildContext context) async {
-    if (_askedThisSession) return;
+  /// Bir şey gösterdiyse true: o açılışta başka pencere üst üste binmesin.
+  static Future<bool> maybeShow(BuildContext context) async {
+    if (_askedThisSession) return false;
     _askedThisSession = true;
 
     final service = UpdateService.instance;
     final release = await service.check();
 
     // Sürüm yok, hata var ya da kullanıcı bu sürümü zaten ertelemiş.
-    if (release == null || service.error != null) return;
-    if (service.isPostponed(release.version)) return;
+    if (release == null || service.error != null) return false;
+    if (service.isPostponed(release.version)) return false;
 
     // Önce sessizce indir: pencere çıktığında güncelleme hazır olsun,
     // "Güncelle" bir iki saniyede kursun.
     final prepared = await service.prepare(release);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
 
     if (prepared == PrepareResult.autoInstall) {
       // Otomatik güncelleme: sormuyoruz. Uygulamadan çıkınca ve müzik
@@ -45,7 +46,7 @@ class UpdatePrompt {
           ),
         ),
       );
-      return;
+      return true;
     }
 
     await showDialog<void>(
@@ -53,6 +54,7 @@ class UpdatePrompt {
       barrierDismissible: false,
       builder: (_) => _UpdateDialog(release: release),
     );
+    return true;
   }
 }
 

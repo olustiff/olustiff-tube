@@ -14,6 +14,7 @@ import '../search/video_list.dart';
 import '../settings/settings_screen.dart';
 import '../../core/ui/tv_mode.dart';
 import '../settings/android_auto_help.dart';
+import '../settings/auto_update_tip.dart';
 import '../settings/update_prompt.dart';
 import 'app_title.dart';
 import 'feed_tabs.dart';
@@ -45,7 +46,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await UpdatePrompt.maybeShow(context);
+      final shown = await UpdatePrompt.maybeShow(context);
+      if (!shown && mounted) await maybeShowAutoUpdateTip(context);
       if (mounted) await maybeShowAndroidAutoHint(context);
     });
   }

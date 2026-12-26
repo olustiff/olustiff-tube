@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../core/data/library_store.dart';
 import '../../core/data/settings_store.dart';
@@ -16,7 +17,10 @@ import 'update_section.dart';
 
 /// Oynatma tercihleri: kalite tavanı, hız ve otomatik oynatma.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.scrollToUpdates = false});
+
+  /// Açılınca güncelleme bölümüne kaydır (otomatik güncelleme tanıtımından).
+  final bool scrollToUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +32,10 @@ class SettingsScreen extends StatelessWidget {
         animation: settings,
         builder: (context, _) {
           return ListView(
+            // Kaydırılacaksa bölüm baştan kurulu olmalı: ListView aşağıdaki
+            // öğeleri ekrana gelene kadar oluşturmuyor.
+            scrollCacheExtent:
+                scrollToUpdates ? const ScrollCacheExtent.pixels(100000) : null,
             children: [
               // En üstte: arabada görünmeyen kullanıcı aradığını hemen bulsun.
               if (!TvMode.isTv.value) const AndroidAutoTile(),
@@ -184,7 +192,7 @@ class SettingsScreen extends StatelessWidget {
               const Divider(),
               _SectionHeader(tr('Uygulama', 'App')),
               const LanguageTile(),
-              const UpdateSection(),
+              _ScrollIntoView(enabled: scrollToUpdates, child: const UpdateSection()),
               const FeedbackTile(),
               const DiagnosticsTile(),
               const Divider(),
@@ -233,4 +241,35 @@ class _SectionHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// İlk karede kendini ekrana kaydırır.
+class _ScrollIntoView extends StatefulWidget {
+  const _ScrollIntoView({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<_ScrollIntoView> createState() => _ScrollIntoViewState();
+}
+
+class _ScrollIntoViewState extends State<_ScrollIntoView> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.enabled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.15,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
