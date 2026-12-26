@@ -9,6 +9,10 @@
     <!-- Uygulama içi güncelleme: indirilen APK'nın kurulumunu başlatmak için.
          Kurulumu sistem yapar, kullanıcı onaylar. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Android 12+: uygulama KENDİ güncellemesini kullanıcıya ikinci kez
+         sormadan kurabilsin (PackageInstaller, USER_ACTION_NOT_REQUIRED).
+         Sistem yine onay isterse kurulum ekranı açılır. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Telefondan televizyona video gönderme (cast): televizyon, telefonun
          ağa saldığı keşif paketini alabilmek için Wi-Fi çoklu yayın kilidini
          alıyor. Android, bu kilit olmadan gelen yayın (broadcast) paketlerini
@@ -120,6 +124,22 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"/>
         </provider>
+
+        <!-- Kendi güncellememizin sonucu (PackageInstaller oturumu). -->
+        <receiver
+            android:name=".update.UpdateStatusReceiver"
+            android:exported="false"/>
+
+        <!-- Güncelleme kurulunca yeni sürüm bununla uyanır ve "açmak için
+             dokun" bildirimini gösterir. MY_PACKAGE_REPLACED yalnızca bu
+             uygulamaya gönderilir; Android 8+ kısıtına takılmaz. -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
 
         <!-- Uygulama tamamen kapalıyken de tetiklenir: sistem uygulamayı
              yalnızca bu alıcı için ayağa kaldırır, ekran açılmaz. -->

@@ -47,6 +47,22 @@ class AppRelease {
   String get sizeLabel => '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
+/// Açılışta güncellemenin arka planda hazırlanmasının sonucu.
+enum PrepareResult {
+  /// İndirildi; kullanıcıya "Güncelle" diye sorulacak.
+  ready,
+
+  /// İndirildi; otomatik güncelleme açık, kullanıcı uygulamadan çıkınca
+  /// kendiliğinden kurulacak.
+  autoInstall,
+
+  /// Ölçülü ağ (mobil veri): sormadan indirilmedi.
+  metered,
+
+  /// İndirilemedi; pencere yine de gösterilir, "Güncelle" yeniden dener.
+  failed,
+}
+
 /// Uygulama içi güncelleme.
 ///
 /// Sürümler GitHub Releases üzerinden yayınlanır: her yeni sürüm için bir
@@ -63,6 +79,16 @@ class UpdateService extends ChangeNotifier {
 
   static const _repo = 'olustiff/olustiff-tube';
 
+  /// Sürüm bilgisinin adresi. Yalnızca denemede değişir
+  /// (`--dart-define=UPDATE_FEED=...`): güncellemeyi telefonda denemek için
+  /// gerçek bir sürüm yayınlamak gerekmesin.
+  static const _feed = String.fromEnvironment('UPDATE_FEED',
+      defaultValue: 'https://api.github.com/repos/$_repo/releases/latest');
+
+  /// "Otomatik güncelle" (Ayarlar). Native taraf da aynı anahtarı okuyor
+  /// (flutter.update_auto, bkz. SelfUpdater).
+  static const _autoKey = 'update_auto';
+
   /// "Daha sonra" denen sürüm. Açılışta aynı sürüm için tekrar tekrar
   /// sorulması rahatsız edici olurdu; kullanıcı isterse ayarlardan yine
   /// kurabilir, bir SONRAKİ sürüm çıkınca yeniden sorulur.
@@ -73,6 +99,10 @@ class UpdateService extends ChangeNotifier {
   AppRelease? _available;
   bool _checking = false;
   bool _downloading = false;
+  bool _installing = false;
+  bool _silentSupported = false;
+  bool _autoUpdate = false;
+  String? _readyVersion;
   double _progress = 0;
   String? _error;
 
@@ -80,6 +110,32 @@ class UpdateService extends ChangeNotifier {
   AppRelease? get available => _available;
   bool get isChecking => _checking;
   bool get isDownloading => _downloading;
+
+  /// Kurulum başlatıldı; onaysız kurulumda uygulama birazdan yeniden başlar.
+  bool get isInstalling => _installing;
+
+  /// Bu cihaz güncellemeyi kullanıcıya ikinci kez sormadan kurabiliyor mu
+  /// (Android 12+). Değilse Android kendi kurulum ekranını gösterir.
+  bool get silentSupported => _silentSupported;
+
+  bool get autoUpdate => _autoUpdate;
+
+  /// Bu sürüm zaten indirilmiş mi ("Güncelle" bir iki saniyede kurar).
+  bool isReady(AppRelease release) => _readyVersion == release.version;
+
+  Future<void> setAutoUpdate(bool enabled) async {
+    _autoUpdate = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoKey, enabled);
+    try {
+      await _channel.invokeMethod<void>('setAutoUpdate', {'enabled': enabled});
+    } on PlatformException {
+      // Bekleyen kurulum yoksa önemi yok.
+    } on MissingPluginException {
+      // Testler.
+    }
+  }
   double get progress => _progress;
   String? get error => _error;
 
@@ -100,10 +156,31 @@ class UpdateService extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     _postponedVersion = prefs.getString(_postponedKey);
+    // Varsayılan KAPALI: Play Koruma yeni bir APK'yı ilk gördüğünde
+    // "taransın mı" penceresini kullanıcı başka yerdeyken ekrana çıkarıyor
+    // (26 Ara 2026, telefonda denendi). İsteyen Ayarlar'dan açar.
+    _autoUpdate = prefs.getBool(_autoKey) ?? false;
+
+    try {
+      final info = await _channel
+          .invokeMapMethod<String, Object?>('updateInfo');
+      _silentSupported = info?['silentSupported'] == true;
+    } on PlatformException {
+      _silentSupported = false;
+    } on MissingPluginException {
+      _silentSupported = false;
+    }
 
     _progressChannel.receiveBroadcastStream().listen((event) {
       final map = event as Map<Object?, Object?>;
-      _progress = (map['progress'] as num?)?.toDouble() ?? 0;
+      if (map['status'] == 'failed') {
+        // Kurulum olmadı ya da kullanıcı Android'in ekranında vazgeçti
+        // (o durumda ileti yok: hata göstermeye gerek yok).
+        _installing = false;
+        _error = map['message'] as String?;
+      } else {
+        _progress = (map['progress'] as num?)?.toDouble() ?? 0;
+      }
       notifyListeners();
     });
 
@@ -131,7 +208,7 @@ class UpdateService extends ChangeNotifier {
       // sonsuza dek dönüyor ve tekrar denemek mümkün olmuyordu.
       final response = await http
           .get(
-            Uri.parse('https://api.github.com/repos/$_repo/releases/latest'),
+            Uri.parse(_feed),
             headers: const {'Accept': 'application/vnd.github+json'},
           )
           .timeout(const Duration(seconds: 20));
@@ -188,20 +265,51 @@ class UpdateService extends ChangeNotifier {
     }
   }
 
-  /// APK'yı indirir ve Android'in kurulum ekranını açar.
-  Future<void> downloadAndInstall(AppRelease release) async {
-    _downloading = true;
-    _progress = 0;
-    _error = null;
-    notifyListeners();
-    try {
-      await _channel.invokeMethod<void>('downloadAndInstall', {
+  Map<String, Object?> _args(AppRelease release) => {
         'url': release.apkUrl,
         'version': release.version,
         // Native taraf, yarım inmiş dosyayı "hazır" sanmasın diye boyutu
         // doğruluyor: eksiksiz inmişse yeniden indirilmiyor.
         'sizeBytes': release.sizeBytes,
-      });
+      };
+
+  /// Güncellemeyi pencere göstermeden önce arka planda indirir: kullanıcı
+  /// "Güncelle"ye basınca indirmeyi beklemesin. Otomatik güncelleme açıksa
+  /// native taraf kurulumu kullanıcı uygulamadan çıkınca yapar.
+  Future<PrepareResult> prepare(AppRelease release) async {
+    _downloading = true;
+    _progress = 0;
+    notifyListeners();
+    try {
+      final result = await _channel.invokeMapMethod<String, Object?>(
+          'prepare', _args(release));
+      if (result?['status'] == 'metered') return PrepareResult.metered;
+      _readyVersion = release.version;
+      return result?['autoInstall'] == true
+          ? PrepareResult.autoInstall
+          : PrepareResult.ready;
+    } on PlatformException {
+      return PrepareResult.failed;
+    } on MissingPluginException {
+      return PrepareResult.failed;
+    } finally {
+      _downloading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Gerekirse indirir ve hemen kurar. Android 12+ onay sormaz, uygulama
+  /// yeniden başlar ve "açmak için dokun" bildirimi çıkar; eski sürümlerde
+  /// Android'in kurulum ekranı açılır.
+  Future<void> downloadAndInstall(AppRelease release) async {
+    _downloading = !isReady(release);
+    _progress = 0;
+    _error = null;
+    notifyListeners();
+    try {
+      await _channel.invokeMethod<void>('downloadAndInstall', _args(release));
+      _readyVersion = release.version;
+      _installing = true;
     } on PlatformException catch (e) {
       _error = e.message ?? tr('Güncelleme kurulamadı', 'Could not install the update');
     } finally {

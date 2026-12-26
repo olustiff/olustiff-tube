@@ -24,7 +24,29 @@ class UpdatePrompt {
     // Sürüm yok, hata var ya da kullanıcı bu sürümü zaten ertelemiş.
     if (release == null || service.error != null) return;
     if (service.isPostponed(release.version)) return;
+
+    // Önce sessizce indir: pencere çıktığında güncelleme hazır olsun,
+    // "Güncelle" bir iki saniyede kursun.
+    final prepared = await service.prepare(release);
     if (!context.mounted) return;
+
+    if (prepared == PrepareResult.autoInstall) {
+      // Otomatik güncelleme: sormuyoruz. Uygulamadan çıkınca ve müzik
+      // çalmıyorken kendiliğinden kurulur; isteyen hemen kurabilir.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(tr(
+              'Sürüm ${release.version} hazır. Uygulamadan çıkınca kendiliğinden kurulacak.',
+              'Version ${release.version} is ready. It will install when you leave the app.')),
+          action: SnackBarAction(
+            label: tr('Şimdi kur', 'Install now'),
+            onPressed: () => service.downloadAndInstall(release),
+          ),
+        ),
+      );
+      return;
+    }
 
     await showDialog<void>(
       context: context,
@@ -48,19 +70,11 @@ class _UpdateDialog extends StatefulWidget {
 class _UpdateDialogState extends State<_UpdateDialog> {
   final _service = UpdateService.instance;
 
+  /// Pencere açık kalır: Android 12+ onay sormadan kurar ve uygulama
+  /// yeniden başlar; eski sürümlerde Android'in ekranı üstte açılır,
+  /// vazgeçilirse pencere düğmeleriyle geri gelir.
   Future<void> _update() async {
     await _service.downloadAndInstall(widget.release);
-    if (!mounted) return;
-    // Kurulum ekranını Android açar; pencerenin işi bitti.
-    Navigator.of(context).pop();
-    if (_service.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('Kurulamadı: ${_service.error}',
-              "Couldn't install: ${_service.error}")),
-        ),
-      );
-    }
   }
 
   Future<void> _later() async {
@@ -76,10 +90,15 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       animation: _service,
       builder: (context, _) {
         final downloading = _service.isDownloading;
+        final installing = _service.isInstalling;
+        final busy = downloading || installing;
+        final error = _service.error;
 
         return AlertDialog(
           icon: const Icon(Icons.system_update),
-          title: Text(tr('Yeni sürüm hazır', 'New version available')),
+          title: Text(_service.isReady(release)
+              ? tr('Güncelleme hazır', 'Update ready')
+              : tr('Yeni sürüm hazır', 'New version available')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,10 +126,23 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 const SizedBox(height: 8),
                 Text(tr('İndiriliyor… %${(_service.progress * 100).round()}',
                     'Downloading… ${(_service.progress * 100).round()}%')),
+              ] else if (installing) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 8),
+                Text(tr(
+                    'Kuruluyor… Uygulama kapanıp yeniden açılacak; açılmazsa simgesinden aç.',
+                    "Installing… The app will close and reopen; if it doesn't, open it from its icon.")),
+              ] else if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  tr('Kurulamadı: $error', "Couldn't install: $error"),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ],
             ],
           ),
-          actions: downloading
+          actions: busy
               ? const []
               : [
                   TextButton(

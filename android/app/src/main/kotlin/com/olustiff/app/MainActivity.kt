@@ -27,7 +27,9 @@ import com.olustiff.app.cast.CastHub
 import com.olustiff.app.cast.CastReceiver
 import com.olustiff.app.cast.CastReceiverService
 import com.olustiff.app.download.DownloadController
+import com.olustiff.app.update.SelfUpdater
 import com.olustiff.app.update.UpdateController
+import com.olustiff.app.update.UpdatedReceiver
 import com.olustiff.app.extractor.ExtractionService
 import com.olustiff.app.player.CarLibrary
 import com.olustiff.app.player.PlayerHolder
@@ -548,6 +550,18 @@ class MainActivity : FlutterActivity() {
     private val REQ_BLUETOOTH = 4711
     private val REQ_STORAGE = 4712
     private val REQ_VOICE = 4713
+
+    // Otomatik güncelleme, kullanıcı ekrandayken kurulmasın diye bunu izliyor.
+    override fun onStart() {
+        super.onStart()
+        SelfUpdater.activityVisible = true
+        UpdatedReceiver.cancelNotification(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        SelfUpdater.activityVisible = false
+    }
 
     override fun onDestroy() {
         scope.cancel()

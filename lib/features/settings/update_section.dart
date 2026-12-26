@@ -81,6 +81,23 @@ class UpdateSection extends StatelessWidget {
                   : const Icon(Icons.refresh),
               onTap: service.isChecking ? null : () => _check(context),
             ),
+            if (service.silentSupported)
+              SwitchListTile(
+                secondary: const Icon(Icons.autorenew),
+                title: Text(tr('Otomatik güncelle', 'Update automatically')),
+                subtitle: Text(tr(
+                  'Yeni sürüm Wi-Fi\'da arka planda iner; uygulamadan çıkınca '
+                      've müzik çalmıyorken kendiliğinden kurulur. Google Play '
+                      'Koruma yeni sürümü taramak isterse o sırada ekrana '
+                      'penceresi gelebilir.',
+                  'New versions download in the background on Wi-Fi and '
+                      'install by themselves when you leave the app and '
+                      'nothing is playing. If Google Play Protect wants to '
+                      'scan the new version, its window may pop up then.',
+                )),
+                value: service.autoUpdate,
+                onChanged: service.setAutoUpdate,
+              ),
             if (release != null)
               Card(
                 margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -104,7 +121,14 @@ class UpdateSection extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 12),
-                      if (service.isDownloading) ...[
+                      if (service.isInstalling) ...[
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 8),
+                        Text(tr(
+                          'Kuruluyor… Uygulama kapanıp yeniden açılacak; açılmazsa simgesinden aç.',
+                          "Installing… The app will close and reopen; if it doesn't, open it from its icon.",
+                        )),
+                      ] else if (service.isDownloading) ...[
                         LinearProgressIndicator(value: service.progress),
                         const SizedBox(height: 8),
                         Text(tr(
@@ -115,17 +139,28 @@ class UpdateSection extends StatelessWidget {
                         FilledButton.icon(
                           onPressed: () => _install(context, release),
                           icon: const Icon(Icons.download),
-                          label: Text(tr('İndir ve kur', 'Download and install')),
+                          label: Text(service.isReady(release)
+                              ? tr('Kur', 'Install')
+                              : tr('İndir ve kur', 'Download and install')),
                         ),
                       const SizedBox(height: 8),
                       Text(
-                        tr(
-                          'Kurulumu Android onaylatır. İlk seferde '
-                              '"bilinmeyen kaynaklara izin ver" demen gerekebilir.',
-                          'Android will ask you to confirm the install. The first '
-                              'time, you may need to allow installs from unknown '
-                              'sources.',
-                        ),
+                        service.silentSupported
+                            ? tr(
+                                'Kurulum birkaç saniye sürer, uygulama yeniden '
+                                    'başlar. İlk seferde "bu kaynaktan '
+                                    'yüklemeye izin ver" demen gerekebilir.',
+                                'Installing takes a few seconds and restarts '
+                                    'the app. The first time, you may need to '
+                                    'allow installs from this source.',
+                              )
+                            : tr(
+                                'Kurulumu Android onaylatır. İlk seferde '
+                                    '"bilinmeyen kaynaklara izin ver" demen gerekebilir.',
+                                'Android will ask you to confirm the install. The first '
+                                    'time, you may need to allow installs from unknown '
+                                    'sources.',
+                              ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
