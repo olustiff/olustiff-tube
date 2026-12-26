@@ -123,6 +123,9 @@ class PlaybackCoordinator extends ChangeNotifier {
 
   VideoDetails? get details => _details;
 
+  /// Bu süreden uzun içerik kaldığı yerden açılır; kısası (şarkılar) baştan.
+  static const _resumeMinDurationSeconds = 10 * 60;
+
   /// Çalan içeriğin liste kaydı (favori, çalma listesi için); yoksa null.
   VideoSummary? get currentSummary {
     final d = _details;
@@ -364,17 +367,20 @@ class PlaybackCoordinator extends ChangeNotifier {
 
     if (_isStale(requestId)) return;
 
-    // "Kaldığın yerden devam": çağıran açıkça bir konum vermediyse yarım
-    // bırakılan yer geçmişten okunuyor.
+    // "Kaldığın yerden devam" YALNIZCA uzun içerikte (set, podcast, film).
     //
-    // Varsayılanın devam etmek olması bilinçli — kullanıcı videoyu nereden
-    // açtığını (arama, geçmiş, ana sayfa) hatırlamak zorunda kalmasın diye.
-    // Baştan başlatmak isteyen çağıran `startAt: Duration.zero` geçiyor.
+    // Önceden her şey kaldığı yerden açılıyordu; kullanıcı daha önce yarım
+    // bıraktığı bir şarkıya dokununca şarkı ortadan başlıyordu (26 Ara 2026
+    // şikâyeti). Şarkıya dokunan onu baştan dinlemek istiyor. Bluetooth
+    // bağlanınca kaldığı yerden sürdürme bundan ayrı, native tarafta
+    // (BluetoothAutoPlayReceiver) ve etkilenmiyor.
     //
     // Sarma oynatma BAŞLADIKTAN sonra yapılıyor: oynatıcı kaynağı hazırlamadan
     // önce verilen konum yok sayılıyor.
     final resumeFrom = startAt ??
-        Duration(milliseconds: _library.positionOf(videoId));
+        (details.durationSeconds >= _resumeMinDurationSeconds
+            ? Duration(milliseconds: _library.positionOf(videoId))
+            : Duration.zero);
     if (resumeFrom > Duration.zero && !streams.isLive) {
       await _playback.seekTo(resumeFrom);
       if (_isStale(requestId)) return;
