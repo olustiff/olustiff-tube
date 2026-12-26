@@ -18,6 +18,10 @@ import 'settings_screen.dart';
 /// uğraşıyor ve güncellemenin nasıl olduğunu henüz görmediler.
 const _shownKey = 'auto_update_tip_shown';
 
+/// Yalnızca deneme: `--dart-define=FORCE_AUTO_UPDATE_TIP=true` ile pencere
+/// "gösterildi" kaydına bakmadan her açılışta çıkar (veriyi silmeden görmek için).
+const _force = bool.fromEnvironment('FORCE_AUTO_UPDATE_TIP');
+
 Future<void> maybeShowAutoUpdateTip(BuildContext context) async {
   final service = UpdateService.instance;
   if (TvMode.isTv.value || !service.silentSupported || service.autoUpdate) {
@@ -26,7 +30,7 @@ Future<void> maybeShowAutoUpdateTip(BuildContext context) async {
   final navigator = Navigator.of(context);
 
   final prefs = await SharedPreferences.getInstance();
-  if (prefs.getBool(_shownKey) ?? false) return;
+  if (!_force && (prefs.getBool(_shownKey) ?? false)) return;
   if (!await _wasUpdated()) return;
   await prefs.setBool(_shownKey, true);
   if (!context.mounted) return;
